@@ -36,3 +36,4 @@ Read AGENTS.md, ORCHESTRATOR.md and PROGRESS.md. Implement Perigee from the firs
 - 5 pull (coordinator after events) node --test tests/journey/restart.test.mjs passed. Opaque reader-bound cursors survive restart and expire after 30 days. Ordered capture/review/undo only. Web still refreshes whole projection.
 - 3 and 5 parity (coordinator) npm run test:browser passed against production build. Chromium offline restart and reconnect, exact due instant vs Node replay, mobile dark width check. No physical mobile or visual signoff.
 - 4B plugin 9ec5f9d passed Fengari exchange, credentials, TLS options and pending-owner checks. Physical trust store, hostname verification, reconnect and menu behaviour remain hardware gates.
+- 8 backup (identity) d733c95 passed both tests/operations cases. SQLite online WAL backup, independent restore with schedule equality, refused overwrite and invalid DB. Automated rotation pending.
