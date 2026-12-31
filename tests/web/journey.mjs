@@ -168,10 +168,38 @@ try {
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
   await page.reload()
   await click('Activity')
+  await page.route('**/sync/push',route=>route.fulfill({status:409,json:{message:'Test sync failure'}}),{times:1})
   await click('Undo last rating')
+  await page.getByText('Test sync failure').waitFor()
+  const singleLine = button => button.evaluate(el=>{
+    const range=document.createRange()
+    range.selectNodeContents(el)
+    return range.getClientRects().length===1
+  })
+  for (const width of [320,390,458]) {
+    await page.setViewportSize({width,height:740})
+    assert.ok(await singleLine(page.locator('.save-status button')), 'banner Retry fits at '+width)
+  }
   await click('Today')
   await click('Continue review')
+  const retry = page.locator('.review-sync .link')
+  await retry.waitFor()
+  await page.getByRole('button',{name:'Show save error'}).tap()
+  await page.locator('#sync-details').waitFor()
+  await page.keyboard.press('Escape')
+  for (const width of [320,390,458]) {
+    await page.setViewportSize({width,height:740})
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth && document.documentElement.scrollHeight<=innerHeight),'prompt fits with sync warning at '+width)
+    assert.ok(await singleLine(retry),'header Retry fits at '+width)
+  }
   await page.locator('.mobile-reveal').tap()
+  const rating = page.getByRole('button',{name:'Got it'})
+  await rating.waitFor()
+  const before = await rating.boundingBox()
+  assert.ok(before.y+before.height<=740,'rating fits with sync warning')
+  await retry.tap()
+  await page.locator('.review-sync').waitFor({state:'detached'})
+  assert.deepEqual(await rating.boundingBox(),before,'retry does not shift rating buttons')
   await page.getByRole('button',{name:'Got it'}).tap()
   await page.waitForSelector('.end')
   await page.waitForFunction(async()=> (await (await fetch('/api/v1/entries')).json()).events.length===3)

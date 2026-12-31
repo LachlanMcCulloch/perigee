@@ -346,9 +346,14 @@ function App() {
   }
   const detail = filtered.find(word => word.id === selected) ?? filtered[0]
 
+  const showSaveStatus = !!saveError || pendingCount > 0
+  const retrySave = () => pendingCount ? flush() : refresh().then(
+    () => setSaveError(''), error => setSaveError(describe(error))
+  )
+
   return <div className={library ? 'shell' : 'signed-out'}>
     <header className="header">
-      {library ? <button className="brand" onClick={() => go('Today')} aria-label="Perigee Home"><Orbit className="brand-mark" />Perigee</button> :
+      {library ? <button className="brand" onClick={() => go('Today')} aria-label="Perigee Home"><Orbit className="brand-mark" /><span>Perigee</span></button> :
         <div className="brand"><Orbit className="brand-mark" />Perigee</div>}
       {library && <>
         <nav aria-label="Main navigation">{pages.map(destination => <button key={destination} aria-current={page === destination && !session ? 'page' : undefined} onClick={() => go(destination)}><Icon name={icons[destination]} />{destination === 'Capture' ? 'Add word' : destination}</button>)}</nav>
@@ -356,6 +361,15 @@ function App() {
           {books.map((title, index) => <button key={title} className={page === 'Library' && book === title ? 'selected' : ''} onClick={() => filter(title)}><i data-spine={index % 3} />{title}</button>)}
         </div>}
       </>}
+      {session && showSaveStatus && <div className="review-sync">
+        {saveError ? <>
+          <button popoverTarget="sync-details" aria-label="Show save error">
+            {pendingCount ? 'Not synced' : 'Save issue'} ⓘ
+          </button>
+          <div popover="auto" id="sync-details">{saveError}</div>
+          <button className="link" onClick={retrySave}>Retry</button>
+        </> : <span role="status">Saving…</span>}
+      </div>}
       <div className="account">
         {library && <button className="avatar" aria-label="Account settings" onClick={() => go('Settings')}>P</button>}
         <button className="icon-button" onClick={() => setTheme(dark ? 'light' : 'dark')} aria-label={dark ? 'Use light theme' : 'Use dark theme'}><Icon name={dark ? 'sun' : 'moon'} /></button>
@@ -365,9 +379,9 @@ function App() {
       {library === undefined && (loadError ? <div role="alert"><p>{loadError}</p><button className="secondary" onClick={load}>Try again</button></div> : <p role="status">Opening Perigee…</p>)}
       {library === null && <Auth />}
       {library && <>
-        {(saveError || pendingCount > 0) && <div className="notice spread">
+        {showSaveStatus && <div className="notice spread save-status">
           <span role={saveError ? 'alert' : 'status'}>{saveError || `Saving ${pendingCount} ${pendingCount === 1 ? 'change' : 'changes'}…`}</span>
-          {saveError && <button className="link" onClick={() => pendingCount ? flush() : refresh().then(() => setSaveError(''), error => setSaveError(describe(error)))}>Retry</button>}
+          {saveError && <button className="link" onClick={retrySave}>Retry</button>}
         </div>}
         {notice && <p className="notice" role="status">{notice}</p>}
         {session ? <Review entries={session.entries} step={session.attempts.length} previous={session.attempts.at(-1)?.payload.rating as Rating | undefined}

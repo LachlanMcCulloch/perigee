@@ -246,3 +246,19 @@ summary:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outli
 #auth-error { background: var(--error-bg); border-left: 3px solid var(--error); color: var(--error); margin: 0; font-size: 15px }
 #auth-error[data-system="true"] { background: var(--bg); color: var(--ink); border-color: var(--accent) }
 .auth-card button:disabled[aria-busy="false"] { cursor: not-allowed; opacity: .5 }
+
+.save-status button { flex: none; white-space: nowrap }
+.review-sync { display: none }
+@media (max-width: 760px) {
+  .review-main .save-status, .header:has(.review-sync) .brand span { display: none }
+  .header:has(.review-sync) { gap: 4px }
+  .review-sync { display: flex; align-items: center; font-size: 13px; background: var(--soft); border-radius: var(--radius); padding-inline: 4px }
+  .review-sync button { padding-inline: 5px; white-space: nowrap }
+  .review-sync > span { padding: 6px }
+  #sync-details { margin: 76px auto auto; max-width: calc(100% - 32px); padding: 14px; color: var(--ink); background: var(--sheet); border: 1px solid var(--line); border-radius: var(--radius); font-size: 15px }
+}
+@media (max-width: 370px) {
+  .header:has(.review-sync) .account { gap: 0 }
+  .header:has(.review-sync) .brand { padding: 0; min-width: 44px }
+  .review-sync { font-size: 12px; padding: 0 }
+}
