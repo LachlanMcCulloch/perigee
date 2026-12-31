@@ -122,6 +122,14 @@ function App() {
 
   useEffect(() => { void load() }, [])
 
+  useEffect(() => {
+    if (library === null && location.pathname !== '/sign-in') {
+      history.replaceState(null, '', '/sign-in')
+    } else if (library && location.pathname === '/sign-in') {
+      history.replaceState(null, '', '/')
+    }
+  }, [library])
+
   async function flush() {
     if (flushing.current || !outbox.current.length) return
     flushing.current = true
@@ -355,7 +363,7 @@ function App() {
     </header>
     <main ref={main} className={session ? 'review-main' : ''} tabIndex={-1}>
       {library === undefined && (loadError ? <div role="alert"><p>{loadError}</p><button className="secondary" onClick={load}>Try again</button></div> : <p role="status">Opening Perigee…</p>)}
-      {library === null && <Auth ready={async () => { await refresh() }} />}
+      {library === null && <Auth />}
       {library && <>
         {(saveError || pendingCount > 0) && <div className="notice spread">
           <span role={saveError ? 'alert' : 'status'}>{saveError || `Saving ${pendingCount} ${pendingCount === 1 ? 'change' : 'changes'}…`}</span>

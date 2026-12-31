@@ -152,6 +152,8 @@ export function createApp(options: AppOptions = {}): FastifyInstance {
     return reply.code(201).send({ readerId })
   })
 
+  app.get('/api/v1/session', async request => ({ readerId: app.principal(request).readerId }))
+
   app.post('/api/v1/logout', async (request, reply) => {
     const { readerId, id: sessionId } = app.principal(request)
     db.prepare('UPDATE sessions SET revoked_at = ? WHERE reader_id = ? AND id = ?')

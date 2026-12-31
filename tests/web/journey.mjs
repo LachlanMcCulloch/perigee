@@ -44,6 +44,7 @@ try {
     await cache.put('/',await cache.match('/original'))
     await cache.delete('/original')
   })
+  await page.waitForURL(address + '/sign-in')
   await click('First-time setup')
   await page.fill('[name=username]','fixture')
   const monitor = async tab => {
@@ -75,6 +76,8 @@ try {
   assert.equal(await create.isDisabled(),true)
   await page.fill('[name=bootstrapToken]','synthetic')
   await create.click()
+  await page.waitForURL(address + '/')
+  assert.equal(await page.evaluate(()=>window.submits),undefined)
   await click('Add word')
   const login = await browser.newPage({serviceWorkers:'block',viewport:{width:320,height:680}})
   login.setDefaultTimeout(5000)
@@ -111,11 +114,23 @@ try {
     await signIn()
     await alert(message)
   }
-  await login.route('**/entries',route=>route.fulfill({status:401,json:{}}),{times:1})
+  await login.route('**/session',route=>route.fulfill({status:401,json:{}}),{times:1})
   await signIn()
   await alert('allow cookies')
+  assert.equal(login.url(),address + '/sign-in')
+  const posts = []
+  login.on('request',req=>{ if(req.method()==='POST') posts.push(new URL(req.url()).pathname) })
   await signIn()
+  await login.waitForURL(address + '/')
+  assert.equal(await login.evaluate(()=>window.submits),undefined)
   await login.getByRole('button',{name:'Add word'}).first().waitFor()
+  await login.evaluate(()=>{window.dashboardDocument=true})
+  for(const name of ['Library','Today','Activity']){
+    await login.getByRole('navigation').getByRole('button',{name,exact:true}).click()
+    assert.equal(await login.evaluate(()=>window.dashboardDocument),true)
+    assert.equal(await login.locator('input[type=password]').count(),0)
+  }
+  assert.deepEqual(posts,['/api/v1/sessions'])
   await login.close()
   await page.fill('[name=word]','running')
   await click('Save word')

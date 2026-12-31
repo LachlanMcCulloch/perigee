@@ -32,6 +32,10 @@ test('setup is protected, transactional and single use across restarts', async t
     ])
     assert.deepEqual(attempts.map(result => result.statusCode).sort(), [201, 409])
     const created = attempts.find(result => result.statusCode === 201)
+    assert.equal((await request(app, 'GET', '/session')).statusCode, 401)
+    const session = await request(app, 'GET', '/session', undefined, cookieHeader(created))
+    assert.deepEqual(session.json(), { readerId: created.json().readerId })
+    assert.equal(session.headers['cache-control'], 'no-store')
     assert.match(created.headers['set-cookie'], /Secure/)
     assert.match(created.headers['set-cookie'], /HttpOnly/)
     assert.match(created.headers['set-cookie'], /SameSite=Strict/)
@@ -41,6 +45,7 @@ test('setup is protected, transactional and single use across restarts', async t
     t.after(() => restarted.close())
     assert.equal((await request(restarted, 'POST', '/setup', { ...owner, bootstrapToken })).statusCode, 409)
     assert.equal((await request(restarted, 'POST', '/logout', undefined, cookieHeader(created))).statusCode, 204)
+    assert.equal((await request(restarted, 'GET', '/session', undefined, cookieHeader(created))).statusCode, 401)
     assert.equal((await request(restarted, 'POST', '/logout', undefined, cookieHeader(created))).statusCode, 401)
   } finally {
     await app.close()

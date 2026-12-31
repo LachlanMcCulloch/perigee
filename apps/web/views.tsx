@@ -8,7 +8,7 @@ import type { Capture, Entry, Library } from './api'
 import { Passage } from './review'
 import { Orbit } from './visuals'
 
-export function Auth({ ready }: { ready: () => Promise<void> }) {
+export function Auth() {
   const [setup, setSetup] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -46,16 +46,21 @@ export function Auth({ ready }: { ready: () => Promise<void> }) {
     setBusy(true)
     setError('')
     try {
-      await request(setup ? 'setup' : 'sessions', setup ? {
+      const account = await request<{ readerId: string }>(setup ? 'setup' : 'sessions', setup ? {
         ...credentials,
         bootstrapToken: String(fields.get('bootstrapToken')).trim(),
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       } : credentials)
       accepted = true
-      setVisible(false)
-      setSetup(false)
-      await ready()
+      // Confirm the cookie before leaving the form, then discard the login document.
+      const session = await request<{ readerId: string }>('session')
+      if (session.readerId !== account.readerId) throw new ApiError(401, 'Session mismatch')
+      window.location.replace('/')
     } catch (error) {
+      if (accepted) {
+        setVisible(false)
+        setSetup(false)
+      }
       const status = error instanceof ApiError ? error.status : 0
       setSystem(accepted || !status || status >= 500 || status === 429)
       if (setup && !accepted && error instanceof ApiError && error.code === 'invalid_bootstrap_token') {
@@ -81,7 +86,6 @@ export function Auth({ ready }: { ready: () => Promise<void> }) {
       } else {
         setError(describe(error))
       }
-    } finally {
       setBusy(false)
     }
   }
