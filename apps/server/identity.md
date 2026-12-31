@@ -13,3 +13,5 @@ Before upgrading, stop the writer and create a SQLite backup. Keep the backup wi
 Configure one trusted issuer, client ID, client secret and public HTTPS callback URL ending in `/api/v1/oidc/callback`. Register that exact URL with the provider and configure a confidential client using `client_secret_basic` authentication and RS256 ID tokens. Keep the client secret in the server’s private configuration.
 
 An administrator can link the provider’s stable subject to an existing account with `POST /api/v1/admin/oidc-links`. Supply the local `readerId` and the provider’s exact `subject`. This link applies to the configured issuer. Readers start sign-in at `GET /api/v1/oidc/start`. A successful callback issues a local session and redirects to the library’s root URL.
+
+When a trusted proxy rewrites Host, set WEB_ORIGIN to the exact external HTTPS origin without a trailing slash. The server uses PUBLIC_ORIGIN as the fallback when configured. Forwarded host headers do not authorise writes.

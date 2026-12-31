@@ -13,6 +13,7 @@ import { createApp } from './index.ts'
 import { registerLibrary } from './library.ts'
 
 const app=createApp({
+  webOrigin:process.env.WEB_ORIGIN || process.env.PUBLIC_ORIGIN || undefined,
   oidc:process.env.OIDC_ISSUER ? {
     issuer:process.env.OIDC_ISSUER, clientId:process.env.OIDC_CLIENT_ID ?? "",
     clientSecret:process.env.OIDC_CLIENT_SECRET ?? "", redirectUri:process.env.OIDC_REDIRECT_URI ?? ""

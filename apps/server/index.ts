@@ -25,6 +25,7 @@ export type Principal = {
 export type AppOptions = {
   databasePath?: string
   secureCookies?: boolean
+  webOrigin?: string
   bootstrapToken?: string
   oidc?: OidcOptions
 }
@@ -43,6 +44,10 @@ function parse<T>(schema: z.ZodType<T>, data: unknown): T {
 }
 
 export function createApp(options: AppOptions = {}): FastifyInstance {
+  const webOrigin = options.webOrigin
+  if (webOrigin !== undefined && (!webOrigin.startsWith('https://') || new URL(webOrigin).origin !== webOrigin)) {
+    throw new Error('The web origin must be an HTTPS origin without a path.')
+  }
   const app = fastify({ bodyLimit: 1024 * 1024 })
   const authenticatedDevices = new WeakMap<FastifyRequest, Principal>()
   const db = openDatabase(options.databasePath ?? ':memory:')
@@ -70,7 +75,8 @@ export function createApp(options: AppOptions = {}): FastifyInstance {
     reply.header('Cache-Control', 'no-store')
     if (['GET', 'HEAD', 'OPTIONS'].includes(request.method)) return
     const { origin, 'sec-fetch-site': fetchSite } = request.headers
-    if (fetchSite === 'cross-site' || (origin && origin !== `${secure ? 'https' : request.protocol}://${request.host}`)) {
+    const expectedOrigin = webOrigin ?? `${secure ? 'https' : request.protocol}://${request.host}`
+    if (fetchSite === 'cross-site' || (origin !== undefined && origin !== expectedOrigin)) {
       throw new HttpError(403, 'cross_origin_request', 'This request must come from the same origin.')
     }
   })
