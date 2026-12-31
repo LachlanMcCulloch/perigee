@@ -19,3 +19,4 @@ Read AGENTS.md, ORCHESTRATOR.md and PROGRESS.md. Implement Perigee from the firs
 
 - 2A (dictionary, after 1A) f7b522f passed focused node tests and strict workspace build. Synthetic senses only. Integrate at capture, licensed corpus still needed.
 - 3A (scheduler, after 1A) 696fe1c passed four focused Node tests and strict scheduler build. Integrate dailyQueue and replay in server, browser parity pending.
+- 1B (identity, after 1A) 310445a passed server strict build and three Node tests covering setup, login, device scope, owner isolation and transactional migration failure. OIDC and throttling separate.
