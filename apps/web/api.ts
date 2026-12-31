@@ -12,8 +12,8 @@ export interface Entry {
 }
 
 export interface Library {
+  timeZone: string
   readerId: string
-  timeZone?: string
   items: Entry[]
   batch: string[]
   reviewed: number
@@ -30,10 +30,10 @@ export class ApiError extends Error {
   }
 }
 
-export async function request<T>(path: string, body?: object): Promise<T> {
+export async function request<T>(path: string, body?: object, readerId?:string): Promise<T> {
   const result = await fetch('/api/v1/' + path, body ? {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...(readerId ? {'X-Perigee-Reader':readerId} : {}) },
     body: JSON.stringify(body),
   } : undefined)
   if (!result.ok) {
@@ -44,8 +44,8 @@ export async function request<T>(path: string, body?: object): Promise<T> {
   return result.status === 204 ? undefined as T : result.json()
 }
 
-export async function write(path: 'captures' | 'sync/push', item: Capture | Event) {
-  const { items } = await request<{ items: { id: string; status: string }[] }>(path, { v: 1, items: [item] })
+export async function write(path: 'captures' | 'sync/push', item: Capture | Event, readerId?:string) {
+  const { items } = await request<{ items: { id: string; status: string }[] }>(path, { v: 1, items: [item] }, readerId)
   const status = items.find(ack => ack.id === item.id)?.status
   if (status !== 'accepted' && status !== 'duplicate') {
     throw new ApiError(409, 'The server could not save this change.')

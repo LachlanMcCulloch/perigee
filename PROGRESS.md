@@ -8,7 +8,7 @@ Pre-alpha. Issues 1–10 are implementation gates. None is complete.
 | Design 1 | Product owner | Approved — Equinox light and Eclipse dark | docs/directions.html |
 | Design 2 | Product owner | Approved for implementation | [Prototype](docs/prototype.html) at cff27e6 and [motion](MOTION.md). Chrome emulation only |
 | 1A | Coordinator | Passed | API and SQLite revision 1. npm ci, npm test (3 plus Python), npm run build (shared strict only). Owner checks follow in 1B |
-| 1B, 2A, 3A | Scoped workers | Ready after 1A | See ORCHESTRATOR.md |
+| 1B, 2A, 3A | Scoped workers | Passed focused tests | See ORCHESTRATOR.md |
 | Design 3 | Product owner | Before release | Final responsive polish |
 
 ## First dispatch
@@ -28,4 +28,5 @@ Read AGENTS.md, ORCHESTRATOR.md and PROGRESS.md. Implement Perigee from the firs
 - Foundation auth throttling (coordinator) node --test tests/server/throttle.test.mjs passed. Setup, sessions and exchange return 429 and Retry-After after 15 requests per minute per IP per route.
 - 1C (web after 1A) c23cc55 passed strict web build and Vite. Browser journey and offline wiring follow.
 - 2 grouping (scheduler worker after ingestion) 8f7feb8 and migration 0004 passed focused HTTP test, undo, atomicity and owner isolation. Moves apply to whole meanings. Identical definition collisions return 409.
-- 4A follow-up 6316108 passed Fengari hook, schema and recovery tests. Bearer header, batching and corrupt queue handling corrected. Device pairing UI and physical KOReader checks pending.
+- 4A follow-up a4f6308 passed Fengari hook, schema and recovery tests. Bearer header, batching and corrupt queue handling corrected. Device pairing UI and physical KOReader checks pending.
+- 5 browser integration (coordinator) production Vite build passed. Headless Chromium with loopback HTTP test cookies performed setup, manual capture, keyboard reveal and rating offline, offline reload with one pending change, reconnect and one server review. Shell-only service worker. Manual capture still requires network. No iPhone run.

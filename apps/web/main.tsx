@@ -1,3 +1,7 @@
+import { ReaderCache } from '../../packages/sync/index.ts'
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  void navigator.serviceWorker.register('/sw.js')
+}
 import { createRoot } from 'react-dom/client'
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, describe, request, write } from './api'
@@ -39,6 +43,8 @@ function App() {
   const [saveError, setSaveError] = useState('')
   const [notice, setNotice] = useState('')
   const [signingOut, setSigningOut] = useState(false)
+  const cache = useRef<ReaderCache | null>(null)
+  const saving = useRef(false)
   const outbox = useRef<Event[]>([])
   const flushing = useRef(false)
   const main = useRef<HTMLElement>(null)
@@ -61,19 +67,42 @@ function App() {
     document.body.classList.toggle('reviewing', !!session)
   }, [!!session])
 
+  async function restore(readerId:string, source?:Library) {
+    if (cache.current?.readerId !== readerId) {
+      cache.current?.close()
+      cache.current = new ReaderCache(readerId)
+    }
+    const db = cache.current
+    const state = await db.update(source)
+    if (db !== cache.current) throw new Error('Account changed')
+    localStorage.setItem('perigee-reader',readerId)
+    outbox.current = state.pending
+    setPendingCount(state.pending.length)
+    setLibrary(state.library)
+    setLoadError('')
+    if (state.pending.length && navigator.onLine) void flush()
+    return state.library
+  }
+
   async function refresh() {
     const next = await request<Library>('entries')
-    setLibrary(next)
-    setLoadError('')
-    return next
+    return restore(next.readerId,next)
   }
 
   async function load() {
     try {
       await refresh()
     } catch (error) {
-      if (error instanceof ApiError && error.status === 401) setLibrary(null)
-      else setLoadError(describe(error))
+      if (error instanceof ApiError && error.status === 401) {
+        localStorage.removeItem('perigee-reader')
+        setLibrary(null)
+        return
+      }
+      const previous = localStorage.getItem('perigee-reader')
+      if (previous && error instanceof TypeError) {
+        try { await restore(previous); return } catch { /* unavailable local cache */ }
+      }
+      setLoadError(describe(error))
     }
   }
 
@@ -86,8 +115,12 @@ function App() {
     try {
       do {
         while (outbox.current.length) {
-          await write('sync/push', outbox.current[0])
-          outbox.current.shift()
+          const db = cache.current
+          const item = outbox.current[0]
+          if (!db || db.readerId !== localStorage.getItem('perigee-reader')) throw Error('Account changed')
+          await write('sync/push', item, db.readerId)
+          await db.acknowledge(item.id,'accepted')
+          outbox.current = outbox.current.filter(e=>e.id!==item.id)
           setPendingCount(outbox.current.length)
         }
         await refresh()
@@ -114,10 +147,20 @@ function App() {
     }
   }, [])
 
-  function queue(event: Event) {
-    outbox.current.push(event)
-    setPendingCount(outbox.current.length)
-    void flush()
+  async function queue(event: Event) {
+    if (!cache.current || saving.current) return false
+    saving.current = true
+    try {
+      const state = await cache.current.update(undefined,event)
+      setLibrary(state.library)
+      outbox.current = state.pending
+      setPendingCount(state.pending.length)
+      void flush()
+      return true
+    } catch {
+      setSaveError('Review was not saved. Check device storage and retry.')
+      return false
+    } finally { saving.current = false }
   }
 
   function go(next: Page) {
@@ -150,7 +193,7 @@ function App() {
     requestAnimationFrame(() => main.current?.focus())
   }
 
-  function rate(rating: Rating) {
+  async function rate(rating: Rating) {
     if (!session) return
     const entry = session.entries[session.attempts.length]
     if (!entry) return
@@ -158,19 +201,17 @@ function App() {
       v: 1, id: crypto.randomUUID(), type: 'review', entityId: entry.id, occurredAt: new Date().toISOString(),
       baseRevision: 0, payload: { rating, mode: session.practice ? 'practice' : 'scheduled', schedulerVersion: '5.2.3' },
     }
-    setSession({ ...session, attempts: [...session.attempts, event] })
-    queue(event)
+    if (await queue(event)) setSession({ ...session, attempts: [...session.attempts, event] })
   }
 
-  function undo() {
+  async function undo() {
     if (!session) return
     const previous = session.attempts.at(-1)
     if (!previous) return
-    setSession({ ...session, attempts: session.attempts.slice(0, -1) })
-    queue({
+    if (await queue({
       v: 1, id: crypto.randomUUID(), type: 'undo', entityId: previous.entityId, occurredAt: new Date().toISOString(),
       baseRevision: 0, payload: { eventId: previous.id },
-    })
+    })) setSession({ ...session, attempts: session.attempts.slice(0, -1) })
   }
 
   async function nextBatch() {
@@ -182,7 +223,11 @@ function App() {
     setSigningOut(true)
     setNotice('')
     try {
+      if (saving.current || flushing.current || pendingCount) throw Error('Pending reviews')
       await request('logout', {})
+      localStorage.removeItem('perigee-reader')
+      await cache.current?.logout()
+      cache.current = null
       setLibrary(null)
       setQuery('')
       setBook('')
@@ -232,7 +277,7 @@ function App() {
           rate={rate} undo={undo} practice={session.practice} next={nextBatch} today={session.initialReviewed + session.attempts.length} goal={library.goal}
           more={!session.practice && !pendingCount && library.batch.some(id => !session.entries.some(item => item.id === id))} />
         : page === 'Today' ? <Dashboard library={library} books={books} filter={filter}
-          start={() => { if (!pendingCount) start(library) }} browse={() => go('Library')} select={select} showActivity={() => go('Activity')} />
+          start={() => { start(library) }} browse={() => go('Library')} select={select} showActivity={() => go('Activity')} />
         : page === 'Library' ? <>
           <div className="spread library-heading"><h1>Library</h1><button className="link" onClick={() => go('Capture')}>＋ Add word</button></div>
           <div className={'splitview' + (mobileDetail && detail ? ' viewing-word' : '')}>
