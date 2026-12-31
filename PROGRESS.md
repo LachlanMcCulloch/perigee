@@ -39,3 +39,4 @@ Read AGENTS.md, ORCHESTRATOR.md and PROGRESS.md. Implement Perigee from the firs
 - 8 backup (identity) d733c95 passed both tests/operations cases. SQLite online WAL backup, independent restore with schedule equality, refused overwrite and invalid DB. Automated rotation pending.
 - 8 portability (scheduler, integrated by coordinator) tests/portability/restore.test.mjs passed. Preview, empty library restore and schedule replay, formula-safe CSV. Excludes raw snapshot files, credentials, device links and regroup undo metadata.
 - 2 production dictionary (coordinator) pinned wordnet-db 3.1.14, preserved embedded WordNet 3.1 terms, real offset lookups and journey tests passed. Morphology is heuristic. Browser test passed with local corpus.
+- 8 transfer (web) 38bee14 strict web build passed. Integrated personal exports, restore preview and KOReader snapshot upload in Settings.
