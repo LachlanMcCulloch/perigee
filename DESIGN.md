@@ -20,3 +20,4 @@ From 960px, reserve 220px for persistent navigation, source-book filters and acc
 A full-card native button reveals the meaning. The hint has an independent hit area. Only the answer body accepts horizontal swipes. Left means Still learning (FSRS Again), right means Got it (FSRS Good). Highlight the matching button at threshold and commit on release. Preserve vertical scrolling, pinch zoom, undo and keyboard access.
 
 Use a separate disclosure row with a book icon, source title and chevron for context. Protect its edges from accidental reveals. On phones keep tap-to-reveal. Above 760px anchor the word in the same place on both faces, with a segmented progress indicator. Space or Reveal meaning opens the answer. Left and right arrows map to the two visible ratings. Let long content expand the card rather than clipping it.
+On mobile, align the context row and expanded passage with the review column. Left-align the text and display the source once.
