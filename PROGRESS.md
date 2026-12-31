@@ -18,3 +18,4 @@ See [HANDOVER.md](HANDOVER.md) for assignments and the launch prompt. Resume fro
 Read AGENTS.md, ORCHESTRATOR.md and PROGRESS.md. Implement Perigee from the first unblocked slice. Use up to three inexpensive scoped subagents where available, with isolated paths, deterministic checks and durable checkpoints. Continue independent work while waiting for visual approvals. Respect deployment and release boundaries. Report verified results, open risks and the next resume point.
 
 - 2A (dictionary, after 1A) f7b522f passed focused node tests and strict workspace build. Synthetic senses only. Integrate at capture, licensed corpus still needed.
+- 3A (scheduler, after 1A) 696fe1c passed four focused Node tests and strict scheduler build. Integrate dailyQueue and replay in server, browser parity pending.
