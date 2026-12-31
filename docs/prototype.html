@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Perigee · Words worth returning to</title>
+<style>
+*{box-sizing:border-box}
+:root{--bg:#f6f5ed;--ink:#143f35;--accent:#994320;--soft:#e2e9df;--line:#c6d0c6;--btn:#164e41;--on:#fff;--radius:6px;--muted:#4a675f;--heading:italic 36px/1.15 Georgia}
+:root.dark{color-scheme:dark;--bg:#111529;--ink:#f7f3ff;--accent:#c3b3ff;--soft:#202644;--line:#414663;--btn:#c7baff;--on:#211543;--radius:23px;--muted:#babed9;--heading:500 32px/1.2 -apple-system,Arial}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,BlinkMacSystemFont,Arial,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit;background:none;border:0;padding:0;min-height:44px;cursor:pointer}
+button{font-weight:550}button:hover{color:var(--accent)}button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+header,nav,.flex,.row,.brand,.actions,.metrics{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header,main{width:min(100% - 42px,990px);margin:auto}header{height:86px;border-bottom:1px solid var(--line)}
+.brand{font:26px Georgia;gap:7px}.brand svg{width:35px}svg{vertical-align:middle}nav button{padding:0 13px;color:var(--muted)}nav svg{margin-right:6px}nav .active{color:var(--accent);box-shadow:inset 0 -2px}
+.icon{width:44px}.avatar{border-radius:50%;background:var(--soft);font-size:12px}
+main{padding:34px 0 80px;outline:none}main.narrow{max-width:590px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:40px}
+h1{font:var(--heading);margin:7px 0 25px}h2{font:27px Georgia;margin:0 0 12px}
+.k{font:650 11px/1.5 Arial;letter-spacing:1.6px;text-transform:uppercase;color:var(--accent)}
+.hero,.panel,blockquote{position:relative;background:var(--soft);border-radius:var(--radius);padding:24px;overflow:hidden;isolation:isolate}
+.hero{border-top:3px solid var(--accent)}.dark .hero{border:0;background:radial-gradient(ellipse at 85% 25%,#433d73,#202644 72%)}
+.art{position:absolute;width:59%;right:-5%;top:-8%;color:var(--accent);z-index:-1;pointer-events:none;transform:rotate(62deg)}.dark .art{transform:rotate(-19deg)}
+.big{font:60px/1.3 Georgia;margin:6px 0 12px}.big small{font:16px Arial;margin-left:8px}
+.track{height:5px;border-radius:6px;background:var(--line);overflow:hidden;margin:0 0 22px}.track i{display:block;height:100%;background:var(--accent)}
+.primary,.secondary{display:block;width:100%;background:var(--btn);color:var(--on);padding:14px;border-radius:var(--radius);min-height:52px}
+.secondary{background:var(--soft);color:var(--ink);border:1px solid var(--line)}.primary:hover{color:var(--on);filter:brightness(1.13)}
+.dark .primary,.dark .secondary{border-radius:40px}
+.row{width:100%;border-bottom:1px solid var(--line);padding:14px 0;text-align:left;min-height:54px}
+.word{font:bold 23px Georgia;overflow-wrap:anywhere}.dark .word{font-weight:400}
+small,.link{color:var(--accent);font-size:13px}.row small{text-align:right}.metrics{margin:22px 0 32px;gap:0}.metrics div{flex:1;padding:0 12px;border-left:1px solid var(--line)}.metrics div:first-child{padding:0;border:0}
+strong{display:block;font:29px Georgia}p{color:var(--muted)}.heat{display:grid;grid-template-columns:repeat(18,1fr);grid-auto-flow:column;grid-template-rows:repeat(7,1fr);gap:4px;margin:16px 0}.heat i{aspect-ratio:1;border-radius:3px;background:var(--btn)}
+.spacer{height:26px}.prompt{position:relative;isolation:isolate;display:grid;place-content:center;text-align:center;min-height:340px;flex:1}.prompt .art{width:min(100%,390px);top:50%;left:50%;transform:translate(-50%,-50%);opacity:.17}
+.term{font:clamp(38px,9vw,58px)/1.1 Georgia;overflow-wrap:anywhere;margin:15px 0}
+.review{display:flex;flex-direction:column;min-height:calc(100svh - 180px)}.review .actions{margin-top:auto;padding-top:22px}.definition{font:22px/1.45 Georgia;margin:14px 0}blockquote{font:19px/1.55 Georgia;margin:20px 0;padding:20px}blockquote small{display:block;margin-top:8px;font:13px Arial}
+input,select,textarea{border:1px solid var(--line);padding:10px 12px;border-radius:var(--radius);background:var(--bg);max-width:100%}input,textarea{width:100%;cursor:text;font-size:16px}textarea{min-height:130px}
+summary{cursor:pointer;color:var(--accent);min-height:44px;padding:10px 0}details{border-top:1px solid var(--line);margin-bottom:18px}.notice{font-size:13px;padding:10px;background:var(--soft);text-align:center;margin-bottom:16px}.dim{font-size:13px;color:var(--muted)}.wrap{flex-wrap:wrap}.end{text-align:center;padding:50px 0}.end svg{max-width:180px;color:var(--accent)}
+@media(max-width:760px){
+header,main{width:calc(100% - 40px)}header{height:75px;border:0}.brand{font-size:23px}
+nav{position:fixed;z-index:5;bottom:0;left:0;right:0;border-top:1px solid var(--line);background:var(--bg);padding:4px 12px calc(5px + env(safe-area-inset-bottom));gap:0}
+nav button{font-size:12px;flex:1;min-height:55px;padding:0}nav svg{display:block;margin:3px auto}nav .active{box-shadow:none}
+.grid{display:flex;flex-direction:column;gap:0}.stats{order:3}.recent{order:2;margin-top:18px}.intro{order:1}
+main{padding:12px 0 calc(95px + env(safe-area-inset-bottom))}h1{font-size:30px;margin-bottom:20px}.hero{padding:19px}.big{font-size:48px}.word{font-size:21px}.row{padding:12px 0}.review{min-height:calc(100svh - 120px - env(safe-area-inset-bottom))}
+body.focus nav{display:none}body.focus main{padding-bottom:calc(20px + env(safe-area-inset-bottom))}.art{max-width:240px}.prompt{min-height:250px}.metrics{margin-bottom:22px}
+}
+@media(min-width:761px){.grid{grid-template-areas:"intro recent" "stats recent";row-gap:0}.stats{grid-area:stats}.recent{grid-area:recent}}
+</style>
+<header></header><main tabindex="-1"></main>
+<script>
+const orbit='<svg class="art" viewBox="0 0 220 210" fill="none" stroke="currentColor"><g transform="rotate(-35 110 105)"><ellipse cx="110" cy="105" rx="107" ry="46"/><ellipse cx="110" cy="105" rx="94" ry="78" opacity=".4"/><circle cx="110" cy="105" r="33" fill="currentColor" opacity=".22"/><path d="M110 72a33 33 0 0 0 0 66a24 33 0 0 1 0-66" fill="currentColor"/><circle cx="110" cy="59" r="6" fill="currentColor"/></g><path d="M60 30v16m-8-8h16M160 144v12m-6-6h12"/></svg>'
+const words=[
+['liminal','adjective','The Glass Coast','At the threshold between two places or states.','Relating to the minimum intensity needed to produce a sensation.','We stood in the liminal light between the last stars and the first signs of morning.','transitional, intermediate'],
+['susurrus','noun','In the Pines','A soft whispering or rustling sound.','','The susurrus of the pines followed us down the slope.','murmur, rustle'],
+['halcyon','adjective','The Long Summer','Calm, happy and peaceful.','Relating to a mythical bird said to calm the winter sea.','In those halcyon weeks, we ate every meal outside.','tranquil, carefree'],
+['verdant','adjective','In the Pines','Green with flourishing vegetation.','Inexperienced or naive.','A verdant valley lay below the pass.','lush, leafy'],
+['pellucid','adjective','The Glass Coast','Clear enough to see through.','Exceptionally clear in expression.','A school of tiny fish hung in the pellucid water.','transparent, clear'],
+['serein','noun','The Long Summer','Fine rain falling from a clear sky after sunset.','','','fine rain'],
+['ineffable','adjective','In the Pines','Too great or intense to express in words.','','There was an ineffable stillness before the snow began.','indescribable'],
+['bank','noun','The Glass Coast','The ground alongside a river.','An institution that keeps and lends money.','It was only when we reached the far bank, after hours of drifting under the branches of the willow trees and watching the hills slowly turn from green to grey, that we could finally see the lamps of the old inn shining through the rain.','shore, margin']]
+const $=s=>document.querySelector(s),main=$('main'),media=matchMedia('(prefers-color-scheme: dark)')
+const initial=()=>({theme:'System',sync:'Online',events:[],sense:{},edits:{},start:0})
+let s=initial(),page='Today',index=0,hint=false,reveal=false,query='',book='',practice=false,editable=false,local=true
+try{s=JSON.parse(localStorage.getItem('perigee-demo-v1'))||s}catch{local=false}
+const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const paths={Today:'M3 10L12 3L21 10V21H15V14H9V21H3Z',Library:'M4 4V20M9 4V20M14 5L20 20',Activity:'M3 13H7L10 4L14 20L17 10H21',Settings:'M3 7H9M13 7H21M3 17H13M17 17H21M9 4V10H13V4ZM13 14V20H17V14Z',moon:'M20 15A9 9 0 0 1 9 3A9 9 0 1 0 20 15Z',sun:'M12 7a5 5 0 1 0 .01 0M12 1V4M12 20V23M1 12H4M20 12H23M4 4L6 6M18 18L20 20M20 4L18 6M6 18L4 20'}
+const icon=k=>`<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="${paths[k]}"/></svg>`
+const btn=(a,t,c='')=>`<button class="${c}" data-a="${a}">${t}</button>`
+const key=t=>`<div class="k">${t}</div>`,gap='<div class="spacer"></div>'
+const select=(id,values,value)=>`<select aria-label="${id}" id="${id}">${values.map(x=>`<option ${x===value?'selected':''}>${x}</option>`).join('')}</select>`
+const def=i=>s.edits[i]||words[i][3+(s.sense[i]||0)]
+const context=i=>words[i][5]?`<blockquote>“${words[i][5].replace(words[i][0],`<i>${words[i][0]}</i>`)}”<small>${words[i][2]}</small></blockquote>`:''
+const stats=()=>`<div class="metrics"><div><strong>${12+s.events.length}</strong>Reviewed</div><div><strong>8 days</strong>Streak</div><div><strong>${Math.round(100*(86+s.events.filter(Boolean).length)/(100+s.events.length))}%</strong>Recall</div></div>`
+const heat=()=>key('Learning activity')+`<div class="heat" aria-label="18 weeks of sample activity">${Array.from({length:126},(_,i)=>`<i style="opacity:${i>117?.75:i===117?.08:[.08,.2,.4,.65,.9][(i*37+i%9*7)%5]}"></i>`).join('')}</div><div class="flex dim"><span>18 weeks ago</span>Today</div>`
+function rows(recent=false){
+return words.map(([w,,b],i)=>recent&&i>=4||!recent&&((book&&book!==b)||!`${w} ${b} ${def(i)}`.toLowerCase().includes(query.trim().toLowerCase()))?'':btn('word'+i,`<span class="word">${w}</span><small>${b}　›</small>`,'row')).join('')||`<p>No words match your search.</p>${btn('clear','Clear filters','link')}`}
+function home(){
+const n=s.events.length
+return key('Today　 /　 8 day streak')+`<h1>Good ${new Date().getHours()<12?'morning':new Date().getHours()<18?'afternoon':'evening'}, Alex</h1>
+<div class="grid"><div class="intro"><div class="hero">${orbit}${key('Daily goal')}<div class="big">${12+n}<small>of 20</small></div><div class="track"><i style="width:${(12+n)*5}%"></i></div>${btn(n===8?'Library':'continue',n===8?'Goal reached · Browse library →':'Continue review　→','primary')}</div></div>
+<div class="recent"><div class="flex">${key('Recent discoveries')}${btn('Library','View all　›','link')}</div>${rows(true)}</div>
+<div class="stats">${stats()}${btn('Activity','Explore activity　→','link')}</div></div>`}
+function meaning(i){
+const [w,pos,,,alt,,related]=words[i]
+return `<h1 class="term">${w}</h1>${key(pos)}<div class="definition">${esc(def(i))}</div>${context(i)}
+<details><summary>Synonyms${alt?' and other senses':''}</summary><p>${related}</p>${alt?words[i].slice(3,5).map((d,j)=>btn('sense'+j,((s.sense[i]||0)===j&&!s.edits[i]?'✓　':'')+d,'row')).join(''):''}</details>`}
+function study(){
+const n=s.events.length,limit=Math.min(5,8-s.start)
+if(!practice&&n-s.start>=limit)return `<div class="review"><div class="flex">${btn('Today','‹　Today')}${btn('undo','↶　Undo','link')}</div><div class="end">${orbit.replace('class="art"','')}${key(n===8?'Daily goal reached':'Batch complete')}<h1>${limit} words reviewed</h1><p>${s.events.slice(s.start).filter(Boolean).length} recalled on the first try · ${12+n} of 20 today</p></div><div class="actions">${btn('Today','Finish','secondary')}${n<8?btn('continue',`Next ${8-n} words →`,'primary'):''}</div></div>`
+if(!practice)index=n
+const w=words[index]
+return `<div class="review"><div class="flex">${btn(practice?'detail':'Today',practice?'‹　Word':'‹　Today')}${key(practice?'Free practice':`${n-s.start+1} of ${limit}`)}${!practice&&n?btn('undo','↶ Undo','link'):'<span></span>'}</div>
+${reveal?meaning(index):`<div class="prompt">${orbit}<h1 class="term">${w[0]}</h1>${w[5]?btn('hint',hint?'Hide context':'＋ Show context','link'):''}${hint?context(index):''}</div>`}
+<div class="actions">${reveal?btn('again','Again','secondary')+btn('good','Got it','primary'):btn('reveal','Reveal meaning','primary')}</div></div>`}
+function detail(){
+return `<div class="flex">${btn('Library','‹　Library')}${btn('edit',editable?'Cancel':'Edit definition','link')}</div>`+(editable?`<h1>${words[index][0]}</h1><textarea aria-label="Definition" maxlength="900">${esc(def(index))}</textarea>${btn('save','Save definition','primary')}`:meaning(index)+key('Learning history')+`<div class="row">Source <b>${words[index][2]}</b></div><div class="row">Today <b>${index<s.events.length?s.events[index]?'Got it':'Again':'Due'}</b></div>${gap}${btn('practice','Practise this word','primary')}`)}
+function render(scroll=true){
+try{localStorage.setItem('perigee-demo-v1',JSON.stringify(s))}catch{local=false}
+const dark=s.theme==='Eclipse'||s.theme==='System'&&media.matches
+document.documentElement.classList.toggle('dark',dark)
+document.body.classList.toggle('focus',page==='Review')
+$('header').innerHTML=btn('Today',orbit.replace('class="art"','')+'Perigee','brand')+`<nav>${['Today','Library','Activity','Settings'].map(x=>btn(x,icon(x)+x,(page==='detail'?'Library':page)===x?'active':'')).join('')}</nav><div class="flex"><button class="icon" aria-label="Switch to ${dark?'Equinox':'Eclipse'}" data-a="theme">${icon(dark?'sun':'moon')}</button>${btn('Settings','AM','icon avatar')}</div>`
+main.className=page==='Today'?'':'narrow'
+const banner=!local?'Storage unavailable · Changes last until you close this page.':s.sync==='Offline'?'Offline demo · Changes stay on this device.':s.sync==='Pending'?'Demo · Waiting to sync':s.sync==='Error'?'Demo · Sync failed. '+btn('retry','Try again','link'):''
+main.innerHTML=(banner?`<div class="notice" role="status">${banner}</div>`:'')+({
+Today:home,Review:study,detail,
+Library:()=>key('8 words')+`<h1>Library</h1><input type="search" aria-label="Search vocabulary" placeholder="Search words, definitions or books" value="${esc(query)}">${gap}<div class="flex">${select('Book',['All books',...new Set(words.map(w=>w[2]))],book||'All books')}${btn('clear','Clear filters','link')}</div><div id="results">${rows()}</div>`,
+Activity:()=>key('Learning overview')+'<h1>Activity</h1>'+stats()+heat()+gap+key('Last 30 days')+'<div class="row">Days practised<b>24 of 30</b></div><div class="row">Longest streak<b>17 days</b></div><p>Sample history. Recall combines 100 previous attempts with today’s prototype ratings.</p>',
+Settings:()=>key('Alex Morgan')+`<h1>Settings</h1><label class="row">Appearance ${select('Theme',['System','Equinox','Eclipse'],s.theme)}</label><p>Equinox is light. Eclipse is dark. System follows your device.</p>${gap}${key('Prototype controls')}<label class="row">Sync preview ${select('Sync',['Online','Offline','Pending','Error'],s.sync)}</label><p>Fictional words and reading history. Changes stay in this browser. Sync and scheduling are simulated.</p>${btn('reset','Reset sample data','secondary')}`
+})[page]()
+if(scroll){window.scrollTo(0,0);main.focus({preventScroll:true})}
+}
+document.addEventListener('click',e=>{
+const a=e.target.closest('[data-a]')?.dataset.a
+if(!a)return
+if(a==='theme'){s.theme=document.documentElement.classList.contains('dark')?'Equinox':'Eclipse';render(false);return}
+if(a==='retry')s.sync='Online'
+else if(a==='hint'){hint=!hint;render(false);return}
+else if(a==='reveal')reveal=true
+else if(a==='continue'||a==='practice'){
+practice=a==='practice'
+if(!practice&&s.events.length-s.start>=5)s.start=s.events.length
+page='Review';reveal=hint=false
+}
+else if(a==='again'||a==='good'){
+if(practice){if(a==='good')page='detail'}
+else s.events.push(a==='good')
+reveal=hint=false
+}
+else if(a==='undo'){s.events.pop();if(s.events.length<s.start)s.start=Math.max(0,s.start-5);hint=false;reveal=true}
+else if(a.startsWith('word')){index=Number(a.slice(4));page='detail';editable=false}
+else if(a.startsWith('sense')){s.sense[index]=Number(a.slice(5));delete s.edits[index]}
+else if(a==='edit')editable=!editable
+else if(a==='save'){const v=$('textarea').value.trim();if(!v){$('textarea').focus();return}s.edits[index]=v;editable=false}
+else if(a==='clear'){book=query=''}
+else if(a==='reset'){s=initial();book=query='';page='Today'}
+else{page=a;editable=false}
+render()
+})
+document.addEventListener('input',e=>{if(e.target.type==='search'){query=e.target.value;$('#results').innerHTML=rows()}})
+document.addEventListener('change',e=>{
+const v=e.target.value
+if(e.target.id==='Theme')s.theme=v
+else if(e.target.id==='Sync')s.sync=v
+else if(e.target.id==='Book')book=v==='All books'?'':v
+else return
+render(false)
+})
+media.addEventListener('change',()=>{if(s.theme==='System')render(false)})
+render()
+</script></html>

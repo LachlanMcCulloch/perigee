@@ -5,8 +5,8 @@ Pre-alpha. Issues 1–10 are implementation gates. None is complete.
 |---|---|---|---|
 | Planning | Coordinator | Prepared | PRD, architecture, contracts, decision record and milestone issues |
 | Feasibility | Coordinator | Partial | docs/RESEARCH.md records synthetic probes and outstanding hardware checks |
-| Design 1 | Product owner | Awaiting selection | docs/directions.html |
-| Design 2 | Designer | Depends on selection | Interactive prototype and owner review |
+| Design 1 | Product owner | Approved — Equinox light and Eclipse dark | docs/directions.html |
+| Design 2 | Designer | Awaiting owner review | docs/prototype.html, tested with synthetic data in Chrome at 390 and 1280 px |
 | 1A | Coordinator | Ready at implementation handoff | Freeze executable contracts and dual-reader fixtures |
 | 1B, 2A, 3A | Unassigned | Wait for 1A | See ORCHESTRATOR.md |
 | Design 3 | Product owner | Before release | Final responsive polish |

@@ -4,3 +4,8 @@
 3. Before release review physical iPhone, Android and desktop layouts, keyboard and screen reader flow, zoom, reduced motion, safe areas, focus, contrast and 44px minimum touch areas. Obtain final polish approval.
 
 Use literary serif faces for words and passages, sans for controls. Keep orbit artwork decorative and out of reading text. Show one dominant next step. Use labels alongside colour. Support light, dark and system modes for the selected direction. Keep the desktop reading column bounded and use extra width for navigation and related context.
+
+Approved direction for checkpoint 1 — Equinox light and Eclipse dark. Follow the system preference initially and offer manual selection.
+
+## Checkpoint 2 preview
+Open [prototype.html](docs/prototype.html) locally. The moon or sun toggles themes. Settings restores system mode, simulates sync conditions and resets the sample set. Try a batch, undo a rating, search for bank, change its meaning, then practise it. The preview stores sample changes in browser storage where supported. Scheduling, network and historical metrics are simulated. Owner review is pending.
