@@ -133,8 +133,7 @@ input::placeholder{color:var(--muted);opacity:1}
  .sheet .hint-guard:before{content:"";position:absolute;inset:0 -16px -12px;z-index:-1}
  .sheet blockquote{padding:0 0 0 18px;border-left:2px solid var(--accent);background:none;border-radius:0;margin:20px 0 10px}
  .sheet blockquote small{display:none}
- .sheet .front{flex:1;cursor:pointer}
- .sheet .front:after{position:absolute;inset:0;content:"";z-index:1}
+ .sheet .front{flex:1}
  .sheet .definition{font-size:24px;margin-bottom:20px;overflow-wrap:anywhere}
  .sheet details{border:0;margin:0}
  .sheet .dim{font:italic 21px Georgia}
@@ -219,7 +218,7 @@ function deskStudy(w,n,limit){
  const progress=practice?key('Free practice'):`<div class="steps">${Array.from({length:limit},(_,i)=>`<i class="${i<step?'done':i===step?'now':''}"></i>`).join('')}<span class="dim">${step+1} of ${limit}</span></div>`
  const head=key('Recall')+`<h1 class="term">${w[0]}</h1>`
  const face=reveal?`<div class="answer">${head}${key(w[1])}<div class="definition">${esc(def(index))}</div>${context(index)}${senseDetails(index)}<div class="citation">${w[2]}</div></div>`:
- `<div class="front" data-a="reveal">${head}<div class="dim">What does this word mean?</div></div>${passage(w)}`
+ `<div class="front">${head}<div class="dim">What does this word mean?</div></div>${passage(w)}`
  return `<div class="review desk"><div class="session-head">${btn(practice?'detail':'Today',practice?'‹　Word':'‹　Today')}${progress}${!practice&&n?btn('undo','↶ Undo','link'):'<span></span>'}</div>
  <div class="sheet">${orbit}${face}</div><div class="actions">${reveal?btn('again','Still learning <kbd>←</kbd>','secondary')+btn('good','Got it <kbd>→</kbd>','primary'):btn('reveal','Reveal meaning <kbd>Space</kbd>','primary')}</div></div>`
 }
