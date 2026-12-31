@@ -37,7 +37,7 @@ export function Auth({ ready }: { ready: () => Promise<void> }) {
     }
     if (!credentials.password) return reject('password', 'Enter your password.')
     if (credentials.password.length < 12 || credentials.password.length > 256) {
-      return reject('password', 'Use a password with 12 to 256 characters.')
+      return reject('password', 'Use a password with 12 to 256 characters. Passwords are case-sensitive.')
     }
     if (setup && !String(fields.get('bootstrapToken')).trim()) {
       return reject('bootstrapToken', 'Enter the bootstrap token from your setup file.')
@@ -91,10 +91,9 @@ export function Auth({ ready }: { ready: () => Promise<void> }) {
         <button className="link" type="button" onClick={() => setVisible(!visible)}>{visible ? 'Hide password' : 'Show password'}</button>
         <input id="password" autoComplete={setup ? 'new-password' : 'current-password'} type={visible ? 'text' : 'password'}
           name="password" required autoCapitalize="none" spellCheck={false} aria-invalid={invalid === 'password'}
-          aria-describedby={invalid === 'password' ? 'password-hint auth-error' : 'password-hint'}
+          aria-describedby={invalid === 'password' ? 'auth-error' : undefined}
           onKeyDown={e => setCaps(e.getModifierState('CapsLock'))} onKeyUp={e => setCaps(e.getModifierState('CapsLock'))}
           onBlur={() => setCaps(false)} />
-        <small id="password-hint">Use 12 to 256 characters. Passwords are case-sensitive.</small>
         {caps && <small role="status">Caps Lock is on.</small>}
       </div>
       {setup && <label>Bootstrap token<input autoComplete="off" type="password" name="bootstrapToken" required
