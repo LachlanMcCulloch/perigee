@@ -9,3 +9,6 @@ Approved direction for checkpoint 1 — Equinox light and Eclipse dark. Follow t
 
 ## Checkpoint 2 preview
 Open [prototype.html](docs/prototype.html) locally. The moon or sun toggles themes. Settings restores system mode, simulates sync conditions and resets the sample set. Try a batch, undo a rating, search for bank, change its meaning, then practise it. The preview stores sample changes in browser storage where supported. Scheduling, network and historical metrics are simulated. Owner review is pending.
+
+Both themes use the same geometry and typography. Use 6px corners for fields, buttons, cards and quotes. Keep the avatar circular. Theme changes affect colour and backgrounds only.
+Inset dropdown carets 14px from the right edge and reserve 42px for the indicator and its spacing.
