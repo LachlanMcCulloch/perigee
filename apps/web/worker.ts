@@ -6,6 +6,12 @@ for(const path of files) hash.update(readFileSync('dist'+(path==='/'?'/index.htm
 writeFileSync('dist/sw.js',`
 const version='perigee-shell-${hash.digest('hex')}'
 const files=${JSON.stringify(files)}
+self.addEventListener("push", event=>{
+  if(!event.data) return
+  const {title,body}=event.data.json()
+  event.waitUntil(self.registration.showNotification(title,{body,icon:"/icon.svg"}))
+})
+self.addEventListener("notificationclick",event=>{event.notification.close();event.waitUntil(clients.openWindow("/"))})
 self.addEventListener('install',event=>event.waitUntil(caches.open(version).then(cache=>cache.addAll(files))))
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>
   Promise.all(keys.filter(key=>key.startsWith('perigee-shell-') && key!==version).map(key=>caches.delete(key))))))

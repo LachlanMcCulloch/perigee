@@ -64,7 +64,7 @@ export function Notifications({ readerId }: { readerId: string }) {
         if (!('serviceWorker' in navigator) || !('PushManager' in window)) throw new Error('This browser does not support web push.')
         const registration = await navigator.serviceWorker.ready
         const subscription = currentPush ?? await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: applicationKey(options.webPush) })
-        if (!currentPush) {
+        {
           const response = await fetch('/api/v1/push-devices', {
             method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Perigee-Reader': readerId }, body: JSON.stringify(subscription),
           })
@@ -91,7 +91,7 @@ export function Notifications({ readerId }: { readerId: string }) {
 
   return <section>
     <h2>Notifications</h2>
-    <p>Choose reminders and delivery times. Perigee only saves preferences here; it does not send test messages.</p>
+    <p>Choose reminders and delivery times. Saving these preferences sends no test messages.</p>
     {options?.admin && <p className="notice">Some delivery options are managed by the server administrator.</p>}
     {loaded && <>
       <fieldset>

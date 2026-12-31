@@ -1,3 +1,5 @@
+import { maintenance } from './maintenance.ts'
+import { registerAlerts } from './alerts.ts'
 import { purgeExpired } from './retention.ts'
 import { registerBooks } from './books.ts'
 import { readFileSync } from 'node:fs'
@@ -23,6 +25,9 @@ purgeExpired(app.db)
 const retentionTimer=setInterval(()=>purgeExpired(app.db),3600000).unref()
 app.addHook("onClose",async()=>clearInterval(retentionTimer))
 registerLibrary(app)
+registerAlerts(app)
+const notificationFile=process.env.NOTIFICATION_CONFIG
+maintenance(app,process.env.DATABASE_PATH??"perigee.sqlite",process.env.BACKUP_DIRECTORY,notificationFile ? JSON.parse(readFileSync(notificationFile,"utf8")) : undefined)
 registerImports(app)
 registerGrouping(app)
 registerChanges(app)
