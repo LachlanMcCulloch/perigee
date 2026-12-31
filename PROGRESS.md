@@ -26,3 +26,4 @@ Read AGENTS.md, ORCHESTRATOR.md and PROGRESS.md. Implement Perigee from the firs
 - Foundation OIDC (identity after 1B) 39291ae passed server build and synthetic provider tests for binding, signature, state and replay. No real provider used.
 - 5 storage (coordinator after 3A and capture events) strict sync build and node --test tests/sync/cache.test.mjs passed. Dexie transaction, restart, pending overlay, logout guard. UI and service worker integration next.
 - Foundation auth throttling (coordinator) node --test tests/server/throttle.test.mjs passed. Setup, sessions and exchange return 429 and Retry-After after 15 requests per minute per IP per route.
+- 1C (web after 1A) c23cc55 passed strict web build and Vite. Browser journey and offline wiring follow.
