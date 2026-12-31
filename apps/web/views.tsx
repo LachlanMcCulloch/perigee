@@ -2,7 +2,7 @@ import { BulkCapture } from './bulk'
 import { activity } from '../../packages/scheduling/activity.ts'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { describe, request, write } from './api'
+import { ApiError, describe, request, write } from './api'
 import type { Capture, Entry, Library } from './api'
 import { Passage } from './review'
 import { Orbit } from './visuals'
@@ -12,26 +12,68 @@ export function Auth({ ready }: { ready: () => Promise<void> }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
+  const [visible, setVisible] = useState(false)
+  const [caps, setCaps] = useState(false)
+  const [invalid, setInvalid] = useState('')
+
+  function clearError() {
+    setError('')
+    setInvalid('')
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const fields = new FormData(event.currentTarget)
+    const form = event.currentTarget
+    const fields = new FormData(form)
     const credentials = { username: String(fields.get('username')).trim(), password: String(fields.get('password')) }
-    if (setup && (credentials.password.length < 12 || credentials.password.length > 256)) {
-      setError('Use a password with 12 to 256 characters.')
-      event.currentTarget.querySelector<HTMLInputElement>('[name=password]')?.focus()
-      return
+    function reject(field: string, message: string) {
+      setInvalid(field)
+      setError(message)
+      form.querySelector<HTMLInputElement>(`[name="${field}"]`)?.focus()
     }
+    if (!credentials.username) return reject('username', 'Enter your username.')
+    if (!/^[a-z0-9][a-z0-9_.@-]{0,127}$/.test(credentials.username.toLowerCase())) {
+      return reject('username', 'Start with a letter or number. Use up to 128 characters including A–Z, 0–9, dots, underscores, @ or hyphens. No spaces.')
+    }
+    if (!credentials.password) return reject('password', 'Enter your password.')
+    if (credentials.password.length < 12 || credentials.password.length > 256) {
+      return reject('password', 'Use a password with 12 to 256 characters.')
+    }
+    if (setup && !String(fields.get('bootstrapToken')).trim()) {
+      return reject('bootstrapToken', 'Enter the bootstrap token from your setup file.')
+    }
+    let accepted = false
     setBusy(true)
-    setError('')
+    clearError()
     try {
       await request(setup ? 'setup' : 'sessions', setup ? {
         ...credentials,
         bootstrapToken: String(fields.get('bootstrapToken')).trim(),
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       } : credentials)
+      accepted = true
+      setVisible(false)
+      setSetup(false)
       await ready()
     } catch (error) {
-      setError(describe(error))
+      const status = error instanceof ApiError ? error.status : 0
+      if (accepted) {
+        setError(status === 401
+          ? 'Your details were accepted, but your session could not be verified. Open Perigee in its own tab, allow cookies for this site and sign in again.'
+          : 'Your details were accepted, but your library could not load. Check your connection and reload the page.')
+      } else if (status === 401 && !setup) {
+        setError('Incorrect username or password. Check the spelling and capital letters in your password. Include any spaces you used during setup.')
+      } else if (status === 429) {
+        setError('Too many attempts. Wait a minute before trying again.')
+      } else if (status >= 500) {
+        setError('Perigee is temporarily unavailable. Try again in a few minutes.')
+      } else if (status === 403 && (!setup || (error instanceof ApiError && error.message.includes('same origin')))) {
+        setError('Perigee could not verify this page’s address. Open the original link in a new tab. If this continues, ask the administrator to check the site address.')
+      } else if (setup && status === 409) {
+        setError('Setup is already complete. Choose Back to sign in and use your existing username and password.')
+      } else {
+        setError(describe(error))
+      }
     } finally {
       setBusy(false)
     }
@@ -41,16 +83,26 @@ export function Auth({ ready }: { ready: () => Promise<void> }) {
     <Orbit />
     <span className="eyebrow">Words worth returning to</span>
     <h1>{setup ? 'Set up Perigee' : 'Sign in to Perigee'}</h1>
-    <form onSubmit={submit}>
-      <label>Username<input autoComplete="username" name="username" required /></label>
-      <label>Password<input autoComplete={setup ? 'new-password' : 'current-password'} type="password" name="password" required
-        aria-describedby={setup ? 'password-hint' : undefined} onChange={() => setError('')} />
-        {setup && <small id="password-hint">Use 12 to 256 characters.</small>}</label>
-      {setup && <label>Bootstrap token<input autoComplete="off" type="password" name="bootstrapToken" required /></label>}
-      {error && <p className="notice" role="alert">{error}</p>}
+    <form onSubmit={submit} noValidate onChange={clearError}>
+      <label>Username<input autoComplete="username" autoCapitalize="none" spellCheck={false} name="username" required
+        aria-invalid={invalid === 'username'} aria-describedby={invalid === 'username' ? 'auth-error' : undefined} /></label>
+      <div className="password-field">
+        <label htmlFor="password">Password</label>
+        <button className="link" type="button" onClick={() => setVisible(!visible)}>{visible ? 'Hide password' : 'Show password'}</button>
+        <input id="password" autoComplete={setup ? 'new-password' : 'current-password'} type={visible ? 'text' : 'password'}
+          name="password" required autoCapitalize="none" spellCheck={false} aria-invalid={invalid === 'password'}
+          aria-describedby={invalid === 'password' ? 'password-hint auth-error' : 'password-hint'}
+          onKeyDown={e => setCaps(e.getModifierState('CapsLock'))} onKeyUp={e => setCaps(e.getModifierState('CapsLock'))}
+          onBlur={() => setCaps(false)} />
+        <small id="password-hint">Use 12 to 256 characters. Passwords are case-sensitive.</small>
+        {caps && <small role="status">Caps Lock is on.</small>}
+      </div>
+      {setup && <label>Bootstrap token<input autoComplete="off" type="password" name="bootstrapToken" required
+        aria-invalid={invalid === 'bootstrapToken'} aria-describedby={invalid === 'bootstrapToken' ? 'auth-error' : undefined} /></label>}
+      {error && <p className="notice" id="auth-error" role="alert">{error}</p>}
       <button className="primary" disabled={busy}>{busy ? 'Connecting…' : setup ? 'Create account' : 'Sign in'}</button>
     </form>
-    <button className="link" onClick={() => { setSetup(!setup); setError('') }} disabled={busy}>
+    <button className="link" onClick={() => { setSetup(!setup); setVisible(false); clearError() }} disabled={busy}>
       {setup ? 'Back to sign in' : 'First-time setup'}
     </button>
   </section>

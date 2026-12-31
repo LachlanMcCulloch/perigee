@@ -234,3 +234,9 @@ label:has(input[type=checkbox]) { min-height: 44px; align-content: center; curso
 summary { cursor: pointer; min-height: 44px; padding-block: 12px; font-weight: 600 }
 summary:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px }
 .word-row, .word-details, .prior-contexts { overflow-wrap: anywhere }
+
+.password-field { display: grid; grid-template-columns: 1fr auto; align-items: center; row-gap: 6px; min-width: 0 }
+.password-field > input, .password-field > small { grid-column: 1 / -1 }
+.password-field .link { padding-inline: 0 }
+.auth-card [aria-invalid="true"] { border-color: var(--accent) }
+#auth-error { background: var(--bg); border-left: 3px solid var(--accent); color: var(--ink); margin: 0; font-size: 15px }
