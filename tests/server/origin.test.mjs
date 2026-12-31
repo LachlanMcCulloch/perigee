@@ -33,3 +33,16 @@ test('setup identifies invalid fields without echoing submitted values',async t=
   }
   assert.equal((await submit({})).statusCode,201)
 })
+
+test('local launcher accepts only its configured origin and retains secure cookies',async t=>{
+  const origin='http://localhost:4317'
+  assert.throws(()=>createApp({webOrigin:'http://example.org'}),/HTTPS/)
+  const app=createApp({webOrigin:origin,bootstrapToken:'fixture'})
+  t.after(()=>app.close())
+  const setup=value=>app.inject({method:'POST',url:'/api/v1/setup',headers:{origin:value},
+    payload:{username:'fixture',password:'synthetic password',bootstrapToken:'fixture'}})
+  assert.equal((await setup('http://localhost:4318')).statusCode,403)
+  const response=await setup(origin)
+  assert.equal(response.statusCode,201)
+  assert.match(response.headers['set-cookie'],/Secure/)
+})
