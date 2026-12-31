@@ -1,3 +1,4 @@
+import { registerPortability } from './portability.ts'
 import { registerChanges } from './changes.ts'
 import { registerPlugin } from './plugin.ts'
 import { registerGrouping } from './grouping.ts'
@@ -19,6 +20,7 @@ registerLibrary(app)
 registerImports(app)
 registerGrouping(app)
 registerChanges(app)
+registerPortability(app)
 registerPlugin(app,process.env.PUBLIC_ORIGIN)
 app.get("/health", async () => ({ok:true}))
 await app.register(serve,{root:fileURLToPath(new URL('../web/dist/',import.meta.url))})
