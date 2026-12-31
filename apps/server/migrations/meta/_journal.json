@@ -15,6 +15,20 @@
       "when": 1767225600001,
       "tag": "0001_library",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1767225600002,
+      "tag": "0002_oidc",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1767225600003,
+      "tag": "0003_import",
+      "breakpoints": true
     }
   ]
 }
