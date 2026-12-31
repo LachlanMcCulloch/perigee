@@ -12,8 +12,10 @@ a selected sense or surrounding text. Automatic captures therefore include the
 word and book title when available, without inventing a definition or context.
 
 The transport expects the normal plugin connection settings (`server_url` and
-`device_key`) to be provided by setup before syncing. Requests are outbound
-HTTPS POSTs to `/api/v1/captures`; credentials and payloads are never logged.
+`device_key`) to be provided by setup before syncing. Requests are deferred out of the dictionary
+event handler and sent as outbound HTTPS POSTs to `/api/v1/captures` with
+`Authorization: Bearer <device_key>`;
+credentials and payloads are never logged.
 The queue module is exposed as `Plugin.Queue` so its persistence and retry
 behavior can be exercised without KOReader or a server.
 

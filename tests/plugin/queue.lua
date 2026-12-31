@@ -59,6 +59,13 @@ local id = assert(queue:onWordLookedUp("leaves", "A book"))
 assert(#queue.items == 1)
 assert(queue.items[1].source == "koreader")
 assert(queue.items[1].book.title == "A book")
+assert(queue:enqueue("another", {title = "Title", author = "Writer", externalId = "book_1"}))
+assert(queue.items[2].book.author == "Writer" and queue.items[2].book.externalId == "book_1")
+local invalid_book_id = assert(queue:enqueue("third", {title = "Title", author = " ", extra = true}))
+assert(queue.items[3].id == invalid_book_id and queue.items[3].book == nil)
+-- Keep the lost-ack scenario isolated to the first item.
+queue.items = {queue.items[1]}
+assert(queue:persist(queue.items))
 assert(queue:flush() == nil)
 
 -- A process restart reloads the same stable event ID. The first response was
@@ -93,5 +100,76 @@ local _, remaining_acks = queue:flush()
 assert(#remaining_acks == 1 and remaining_acks[1].status == "accepted")
 assert(#queue.items == 2 and queue.items[1].id == ids[2] and queue.items[2].id == ids[3])
 assert(calls == 2)
+
+-- The server contract caps each batch at 100. An acknowledgement for a queued
+-- item outside this request cannot delete it, even if it claims acceptance.
+local all_ids = {}
+local many_path = path .. ".many"
+local many = Queue.new({path = many_path, transport = function(batch)
+    assert(#batch.items == 100)
+    local response = {v = 1, items = {}}
+    for _, item in ipairs(batch.items) do
+        response.items[#response.items + 1] = {v = 1, id = item.id, status = "accepted"}
+    end
+    response.items[#response.items + 1] = {v = 1, id = all_ids[101], status = "accepted"}
+    return response
+end, clock = function() return 1767225603 end})
+for i = 1, 101 do all_ids[i] = assert(many:enqueue("word" .. i)) end
+assert(many:flush())
+assert(#many.items == 1 and many.items[1].id == all_ids[101])
+os.remove(many_path)
+
+-- Corrupt state fails closed and the original bytes remain untouched.
+local corrupt_path = path .. ".corrupt"
+files[corrupt_path] = "not-json"
+local corrupt = Queue.new({path = corrupt_path, transport = connected})
+assert(corrupt.load_error)
+assert(corrupt:enqueue("preserve me") == nil)
+assert(files[corrupt_path] == "not-json")
+
+-- Automatic hook work is deferred and does not return a value that can claim
+-- or swallow KOReader's lookup event. Explicit/manual events are ignored.
+local scheduled
+package.preload["ui/uimanager"] = function()
+    return {scheduleIn = function(_, delay, callback) assert(delay == 1); scheduled = callback end}
+end
+package.preload["ui/network/manager"] = function()
+    return {runWhenOnline = function(_, callback) callback() end}
+end
+local hook_path = path .. ".hook"
+local hook_queue = Queue.new({path = hook_path, transport = function() return {v = 1, items = {}} end})
+local hook = setmetatable({queue = hook_queue, syncWhenOnline = function(self) self.did_sync = true end}, Plugin)
+assert(hook:onWordLookedUp("automatic", "Book", false) == nil)
+assert(#hook_queue.items == 1 and scheduled and not hook.did_sync)
+scheduled()
+assert(hook.did_sync)
+assert(hook:onWordLookedUp("manual", "Book", true) == nil)
+assert(#hook_queue.items == 1)
+os.remove(hook_path)
+
+-- Device credentials use the server's Bearer contract, and cleartext URLs fail
+-- before opening an HTTP request.
+local request_options
+saved.ack = {v = 1, items = {}}
+package.preload["ssl.https"] = function()
+    return {request = function(options)
+        request_options = options
+        options.sink("ack")
+        return 1, 200
+    end}
+end
+package.preload.ltn12 = function()
+    return {source = {string = function(value) return value end},
+        sink = {table = function(chunks)
+            return function(value) chunks[#chunks + 1] = value; return 1 end
+        end}}
+end
+local client = setmetatable({server_url = "https://example.test", device_key = "device-token"}, Plugin)
+client:postBatch({v = 1, items = {}})
+assert(request_options.url == "https://example.test/api/v1/captures")
+assert(request_options.headers.Authorization == "Bearer device-token")
+assert(request_options.headers["X-Api-Key"] == nil)
+client.server_url = "http://example.test"
+assert(not pcall(function() client:postBatch({v = 1, items = {}}) end))
 os.remove(path)
-print("plugin queue recovery and acknowledgement tests passed")
+print("plugin queue recovery, schema, and hook tests passed")
