@@ -1,3 +1,4 @@
+import { Devices } from './devices'
 import { ReaderCache } from '../../packages/sync/index.ts'
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   void navigator.serviceWorker.register('/sw.js')
@@ -292,6 +293,7 @@ function App() {
         : page === 'Capture' ? <CaptureForm saved={async () => { await refresh(); go('Library'); setBook(''); setQuery(''); setNotice('Word saved.') }} />
         : <section className="form-page"><h1>Settings</h1>
           <label>Appearance<select value={theme} onChange={event => setTheme(event.target.value as Theme)}><option value="system">Follow system</option><option value="light">Equinox · Light</option><option value="dark">Eclipse · Dark</option></select></label>
+          <Devices />
           <button className="secondary sign-out" onClick={logout} disabled={signingOut || pendingCount > 0}>{signingOut ? 'Signing out…' : 'Sign out'}</button>
         </section>}
       </>}

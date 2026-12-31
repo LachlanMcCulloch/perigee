@@ -1,3 +1,4 @@
+import { registerPlugin } from './plugin.ts'
 import { registerGrouping } from './grouping.ts'
 import { registerImports } from './import/index.ts'
 import { fileURLToPath } from 'node:url'
@@ -16,6 +17,7 @@ const app=createApp({
 registerLibrary(app)
 registerImports(app)
 registerGrouping(app)
+registerPlugin(app,process.env.PUBLIC_ORIGIN)
 app.get("/health", async () => ({ok:true}))
 await app.register(serve,{root:fileURLToPath(new URL('../web/dist/',import.meta.url))})
 await app.listen({host:process.env.HOST ?? '127.0.0.1',port:Number(process.env.PORT ?? 3000)})

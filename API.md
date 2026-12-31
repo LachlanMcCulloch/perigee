@@ -25,3 +25,5 @@ Return 400 for validation errors, 401 for expired credentials, 403 for missing s
 POST /entries/regroup accepts an operation id, moves containing meaningId and fromEntryId, and a target with entryId or lemma. Send { "undoId": "operation-id" } to reverse a move. The server rejects identical definition collisions and overlapping stale moves. Histories stay attached to meaning IDs.
 
 GET /imports/{id}/snapshot returns the original SQLite bytes to the owning session. GET /entries currently returns the full reader projection and event history. X-Perigee-Reader optionally guards writes against a changed browser session. It never grants access.
+
+GET /devices lists active devices for the current session. GET /plugin returns an unpaired archive. POST /plugin with a fresh grant in the JSON body returns a personalised archive when PUBLIC_ORIGIN is configured. No grant is placed in a URL. Exchange returns HTTP 201. Keep the archive private until the grant expires or is consumed.
