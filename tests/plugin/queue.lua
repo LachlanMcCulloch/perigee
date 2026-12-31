@@ -1,5 +1,6 @@
 -- Run with: fengari-node-cli tests/plugin/queue.lua
 local files = {}
+os.execute = function() return 0 end
 io.open = function(path, mode)
     if mode == "r" then
         local contents = files[path]
@@ -36,6 +37,7 @@ package.preload.json = function()
     }
 end
 
+package.preload.gettext = function() return function(value) return value end end
 package.preload["ui/widget/container/widgetcontainer"] = function()
     local base = {}
     function base:extend(fields)
@@ -169,7 +171,64 @@ client:postBatch({v = 1, items = {}})
 assert(request_options.url == "https://example.test/api/v1/captures")
 assert(request_options.headers.Authorization == "Bearer device-token")
 assert(request_options.headers["X-Api-Key"] == nil)
+assert(request_options.verify == "peer" and request_options.options == "all")
+assert(request_options.maxredirects == 0)
 client.server_url = "http://example.test"
 assert(not pcall(function() client:postBatch({v = 1, items = {}}) end))
+-- Pairing installs an exchanged token only for the expected device and origin.
+local pairing = setmetatable({
+    queue = Queue.new({path = path .. ".pair", transport = connected}),
+    credentials = {}, credentials_path = path .. ".devices", status = "Not paired",
+}, Plugin)
+local config = {server_url = "https://reader.example", deviceId = "device-1", grant = string.rep("g", 43)}
+local response = {deviceId = "device-1", token = string.rep("a", 43)}
+assert(pairing:installPairing(config, response))
+assert(pairing.server_url == "https://reader.example" and pairing.device_key == response.token)
+assert(saved[files[path .. ".devices"]].devices["https://reader.example"].token == response.token)
+assert(pairing.queue:enqueue("pending before account switch"))
+local other_config = {server_url = "https://reader.example", deviceId = "device-2"}
+local other_response = {deviceId = "device-2", token = string.rep("b", 43)}
+assert(pairing:installPairing(other_config, other_response) == nil)
+assert(pairing.credentials["https://reader.example"].deviceId == "device-1")
+assert(pairing:installPairing({server_url = "http://reader.example", deviceId = "device-1"}, response) == nil)
+assert(pairing:installPairing({server_url = "https://reader.example/path", deviceId = "device-1"}, response) == nil)
+-- A pending queue prevents pairing when credentials disappeared, and permits
+-- renewal only when the exchange returns the existing device identity.
+assert(pairing.queue:enqueue("pending"))
+pairing.credentials = {}
+assert(pairing:installPairing(config, response) == nil)
+pairing.credentials["https://reader.example"] = {deviceId = "device-1", token = string.rep("c", 43)}
+assert(pairing:installPairing(config, response))
+
+local exchange_calls = 0
+local setup = setmetatable({
+    queue = Queue.new({path = path .. ".setup", transport = connected}),
+    credentials = {}, credentials_path = path .. ".setup-devices",
+    enrolment = config, status = "Not paired",
+    exchangeGrant = function(_, archive)
+        exchange_calls = exchange_calls + 1
+        assert(archive.grant == string.rep("g", 43))
+        return response
+    end,
+}, Plugin)
+assert(setup:pairFromArchive() and exchange_calls == 1)
+assert(setup.device_key == response.token and setup.device_id == "device-1")
+local menu = {}
+setup:addToMainMenu(menu)
+assert(menu.perigee_sync_now and menu.perigee_status)
+local protected = setmetatable({
+    queue = Queue.new({path = path .. ".protected", transport = connected}),
+    credentials = {["https://reader.example"] = {deviceId = "device-1", token = response.token}},
+    credentials_path = path .. ".protected-devices",
+    enrolment = other_config, exchangeGrant = function() error("must not exchange") end,
+}, Plugin)
+assert(protected.queue:enqueue("keep me"))
+assert(protected:pairFromArchive() == nil)
+
+os.remove(path .. ".pair")
+os.remove(path .. ".devices")
+os.remove(path .. ".setup")
+os.remove(path .. ".setup-devices")
+os.remove(path .. ".protected")
 os.remove(path)
-print("plugin queue recovery, schema, and hook tests passed")
+print("plugin queue, pairing, schema, and hook tests passed")

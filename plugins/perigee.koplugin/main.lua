@@ -2,6 +2,7 @@
 -- be exercised without a device; KOReader supplies settings paths and hooks.
 local json = require("json")
 local WidgetContainer = require("ui/widget/container/widgetcontainer")
+local _ = require("gettext")
 
 local Queue = {}
 Queue.__index = Queue
@@ -13,6 +14,39 @@ end
 
 local function decode(value)
     return json.decode(value)
+end
+
+local function origin(server_url)
+    if type(server_url) ~= "string" then return nil end
+    local authority = server_url:match("^(https://[%w%.%-]+:?%d*)/?$")
+    if not authority or authority == "https://" then return nil end
+    return authority
+end
+
+local function valid_device_id(value)
+    return type(value) == "string" and #value <= 96 and value:match("^[A-Za-z0-9_-]+$") ~= nil
+end
+
+local function valid_token(value)
+    return type(value) == "string" and value:match("^[A-Za-z0-9_-]+$") ~= nil and #value == 43
+end
+
+local function read_credentials(path)
+    local file = io.open(path, "r")
+    if not file then return {} end
+    local contents = file:read("*a")
+    file:close()
+    local ok, value = pcall(decode, contents)
+    if not ok or type(value) ~= "table" or value.v ~= 1 or type(value.devices) ~= "table" then
+        return nil, "stored device credentials are corrupt"
+    end
+    for server, credential in pairs(value.devices) do
+        if not origin(server) or origin(server) ~= server or type(credential) ~= "table" or
+            not valid_device_id(credential.deviceId) or not valid_token(credential.token) then
+            return nil, "stored device credentials are invalid"
+        end
+    end
+    return value.devices
 end
 
 local function copy_queue(items)
@@ -165,37 +199,115 @@ end
 
 function Plugin:init()
     self.data_dir = require("datastorage").getDataDir() .. "/perigee"
-    -- KOReader's data directory exists; create our private subdirectory if needed.
     os.execute("mkdir -p " .. string.format("%q", self.data_dir))
-    local path = self.data_dir .. "/captures.json"
-    local transport = self.transport or function(batch) return self:postBatch(batch) end
-    local queue = Queue.new({path = path, transport = transport})
-    self.queue = queue
-    -- WidgetContainer's onWordLookedUp method is called by KOReader's normal
-    -- reader event dispatch, like Vocabulary Builder's corresponding hook.
+    os.execute("chmod 700 " .. string.format("%q", self.data_dir))
+    self.queue_path = self.data_dir .. "/captures.json"
+    self.credentials_path = self.data_dir .. "/devices.json"
+    self.queue = Queue.new({path = self.queue_path, transport = function(batch) return self:postBatch(batch) end})
+    self.credentials, self.credentials_error = read_credentials(self.credentials_path)
+    self.credentials = self.credentials or {}
+    self.status = self.queue.load_error or self.credentials_error or "Not paired"
+    if self.ui and self.ui.menu then self.ui.menu:registerToMainMenu(self) end
+    local ok, enrolment = pcall(require, "enrolment")
+    if ok and type(enrolment) == "table" then
+        self.enrolment = enrolment
+        require("ui/uimanager"):scheduleIn(1, function() self:pairFromArchive() end)
+    elseif next(self.credentials) then
+        self.status = "Pairing archive unavailable; saved devices are retained"
+    end
+end
+
+function Plugin:requestJSON(server_url, path, payload, token, expected_status)
+    local base = origin(server_url)
+    if not base then error("Perigee server must have an HTTPS origin") end
+    local http = require("ssl.https")
+    local ltn12 = require("ltn12")
+    local body = encode(payload)
+    local chunks = {}
+    local headers = { ["Content-Type"] = "application/json", ["Content-Length"] = tostring(#body) }
+    if token then headers.Authorization = "Bearer " .. token end
+    local _, code = http.request({
+        url = base .. path, method = "POST", headers = headers,
+        source = ltn12.source.string(body), sink = ltn12.sink.table(chunks),
+        verify = "peer", options = "all", maxredirects = 0,
+    })
+    if tonumber(code) ~= expected_status then error("Perigee request failed") end
+    return decode(table.concat(chunks))
+end
+
+function Plugin:exchangeGrant(config)
+    return self:requestJSON(config.server_url, "/api/v1/devices/exchange", {grant = config.grant}, nil, 201)
+end
+
+function Plugin:saveCredentials()
+    local ok, err = write_atomic(self.credentials_path, encode({v = 1, devices = self.credentials}))
+    if not ok then return nil, err end
+    os.execute("chmod 600 " .. string.format("%q", self.credentials_path))
+    return true
+end
+
+function Plugin:installPairing(config, response)
+    local server = origin(config.server_url)
+    if not server or server ~= config.server_url:gsub("/$", "") then
+        return nil, "Pairing archive must contain an HTTPS origin only"
+    end
+    if not valid_device_id(response and response.deviceId) or not valid_token(response and response.token) then
+        return nil, "Pairing response is invalid"
+    end
+    if config.deviceId and response.deviceId ~= config.deviceId then
+        return nil, "Pairing device does not match this archive"
+    end
+    if self.queue and self.queue.load_error then return nil, self.queue.load_error end
+    local existing = self.credentials[server]
+    local pending = self.queue and #self.queue.items > 0
+    if pending and (not existing or existing.deviceId ~= response.deviceId) then
+        return nil, "Pending captures belong to another device; sync or clear them before re-enrolment"
+    end
+    self.credentials[server] = {deviceId = response.deviceId, token = response.token}
+    local saved, err = self:saveCredentials()
+    if not saved then
+        self.credentials[server] = existing
+        return nil, err
+    end
+    self.server_url, self.device_key, self.device_id = server, response.token, response.deviceId
+    self.status = "Paired"
+    return true
+end
+
+function Plugin:pairFromArchive()
+    if self.credentials_error then self.status = self.credentials_error; return nil end
+    if self.queue and self.queue.load_error then self.status = "Capture queue needs recovery"; return nil end
+    local config = self.enrolment
+    if type(config) ~= "table" then self.status = "Pairing archive unavailable"; return nil end
+    local server = origin(config.server_url)
+    if not server or server ~= config.server_url:gsub("/$", "") then
+        self.status = "Pairing archive has an invalid server URL"; return nil
+    end
+    local existing = self.credentials[server]
+    if existing and config.deviceId == existing.deviceId then
+        self.server_url, self.device_key, self.device_id = server, existing.token, existing.deviceId
+        self.status = "Paired"
+        if self.queue and #self.queue.items > 0 then self:syncWhenOnline() end
+        return true
+    end
+    if self.queue and #self.queue.items > 0 then
+        self.status = "Pending captures are protected; re-enrolment needs the same device"
+        return nil
+    end
+    if not valid_device_id(config.deviceId) or not valid_token(config.grant) then
+        self.status = "Pairing archive is incomplete"
+        return nil
+    end
+    local ok, response = pcall(function() return self:exchangeGrant(config) end)
+    if not ok then self.status = "Pairing failed; retry with Sync Now"; return nil end
+    local paired, err = self:installPairing(config, response)
+    if not paired then self.status = err; return nil end
+    return true
 end
 
 function Plugin:postBatch(batch)
-    if type(self.server_url) ~= "string" or not self.server_url:match("^https://") then
-        error("Perigee server URL must use HTTPS")
-    end
-    local http = require("ssl.https")
-    local ltn12 = require("ltn12")
-    local body = encode(batch)
-    local chunks = {}
-    local _, code = http.request({
-        url = self.server_url .. "/api/v1/captures",
-        method = "POST",
-        headers = {
-            ["Content-Type"] = "application/json",
-            ["Content-Length"] = tostring(#body),
-            ["Authorization"] = "Bearer " .. self.device_key,
-        },
-        source = ltn12.source.string(body),
-        sink = ltn12.sink.table(chunks),
-    })
-    if tonumber(code) ~= 200 then error("capture request failed") end
-    return decode(table.concat(chunks))
+    if not self.server_url or not self.device_key then error("Perigee device is not paired") end
+    return self:requestJSON(self.server_url, "/api/v1/captures", batch, self.device_key, 200)
 end
 
 function Plugin:onWordLookedUp(word, book, is_manual)
@@ -212,8 +324,47 @@ end
 
 function Plugin:syncWhenOnline()
     if not self.queue then return end
+    if not self.device_key then self.status = "Not paired"; return end
     local NetworkMgr = require("ui/network/manager")
-    NetworkMgr:runWhenOnline(function() self.queue:flush() end)
+    NetworkMgr:runWhenOnline(function()
+        local ok, accepted = self.queue:flush()
+        if ok then
+            self.status = #self.queue.items == 0 and "Synced" or ("Sync pending: " .. #self.queue.items)
+        elseif self.queue.load_error then
+            self.status = "Capture queue needs recovery"
+        else
+            self.status = "Sync pending: " .. tostring(#self.queue.items)
+        end
+    end)
+end
+
+function Plugin:syncNow()
+    if self.queue and self.device_key then
+        self.status = "Syncing"
+        self:syncWhenOnline()
+    elseif self.enrolment then
+        self:pairFromArchive()
+    else
+        self.status = "Not paired"
+    end
+    self:showStatus()
+end
+
+function Plugin:showStatus()
+    local UIManager = require("ui/uimanager")
+    local InfoMessage = require("ui/widget/infomessage")
+    UIManager:show(InfoMessage:new{text = "Perigee: " .. (self.status or "Not paired")})
+end
+
+function Plugin:addToMainMenu(menu_items)
+    menu_items.perigee_sync_now = {
+        text = _("Perigee: Sync Now"),
+        callback = function() self:syncNow() end,
+    }
+    menu_items.perigee_status = {
+        text = _("Perigee status"),
+        callback = function() self:showStatus() end,
+    }
 end
 
 Plugin.Queue = Queue
