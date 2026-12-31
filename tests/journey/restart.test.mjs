@@ -66,4 +66,10 @@ test('device capture, review, restart, lost ack, isolation and undo',async t=>{
   const undo={...rated,id:'undo',type:'undo',payload:{eventId:rated.id}}
   assert.equal(await send('sync/push',undo,session),'accepted')
   assert.equal((await library()).items[0].dueAt,null)
+  const future={...rated,id:"future",occurredAt:"2099-01-01T00:00:00Z"}
+  assert.equal(await send("sync/push",future,session),"accepted")
+  assert.equal(await send("sync/push",future,session),"duplicate")
+  const adjusted=await library()
+  assert.deepEqual(adjusted.adjustedTimes,[{id:"future",original:future.occurredAt}])
+  assert.ok(Date.parse(adjusted.events.at(-1).occurredAt)<=Date.now())
 })

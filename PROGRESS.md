@@ -49,3 +49,4 @@ Read AGENTS.md, ORCHESTRATOR.md and PROGRESS.md. Implement Perigee from the firs
 - 8 alerts (worker 1a8bfa1 + UI bb40fbd) and maintenance (coordinator) 7 alert/operation tests passed with synthetic data. Daily backup rotation, manual admin snapshots, quiet windows, dedupe, retries, ntfy, SMTP and push adapters. No real delivery tested.
 - 2 bulk capture and notification settings integration (coordinator) npm run test:browser passed production build and review journey. Paste accepts up to 100 lines, with optional tab-separated definitions.
 - 7 collections (coordinator) focused edits test and npm run test:browser passed. Dynamic state, text, book, source and tag filters saved per reader. Filtered scheduled sessions honour introduction caps. Free practice does not count toward the goal.
+- 5 clock and retry (coordinator) journey test passed with future time adjustment and idempotent redelivery. Transient online errors use bounded exponential retry with jitter.

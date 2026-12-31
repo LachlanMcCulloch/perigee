@@ -10,9 +10,17 @@ import { transaction } from './database.ts'
 
 export function record(db:DatabaseSync, owner:string, device:string|null, item:Capture|Event) {
   if(db.prepare("SELECT 1 FROM tombstones WHERE reader_id=? AND kind='event' AND id=?").get(owner,item.id)) return 'duplicate'
-  const previous=db.prepare('SELECT payload,device_id FROM events WHERE reader_id=? AND event_id=?').get(owner,item.id)
+  const previous=db.prepare(`SELECT payload,device_id,original_time FROM events LEFT JOIN adjusted_times USING(reader_id,event_id)
+    WHERE reader_id=? AND event_id=?`).get(owner,item.id)
+  if(previous) {
+    const saved=JSON.parse(String(previous.payload))
+    if(previous.original_time) saved.occurredAt=previous.original_time
+    return JSON.stringify(saved)===JSON.stringify(item) && previous.device_id===device ? 'duplicate':'conflict'
+  }
+  const received=new Date()
+  const adjusted=!('word' in item) && Date.parse(item.occurredAt)>received.valueOf()+300000 ? item.occurredAt : null
+  if(adjusted && !('word' in item)) item={...item,occurredAt:received.toISOString()}
   const json=JSON.stringify(item)
-  if(previous) return previous.payload===json && previous.device_id===device ? 'duplicate':'conflict'
   let meaning:string
   if('word' in item) {
     const {lemma,senses}=lookup(item.word) ?? {lemma:item.word.trim().normalize().toLowerCase(),senses:[]}
@@ -34,7 +42,8 @@ export function record(db:DatabaseSync, owner:string, device:string|null, item:C
   }
   db.prepare('INSERT INTO events(reader_id,event_id,entity_id,device_id,kind,occurred_at,received_at,payload) VALUES(?,?,?,?,?,?,?,?)')
     .run(owner,item.id,meaning,device,'word' in item?'capture':item.type,
-      'word' in item?item.capturedAt:item.occurredAt,new Date().toISOString(),json)
+      'word' in item?item.capturedAt:item.occurredAt,received.toISOString(),json)
+  if(adjusted) db.prepare('INSERT INTO adjusted_times VALUES(?,?,?)').run(owner,item.id,adjusted)
   if(!('word' in item)) {
     const history=db.prepare("SELECT payload FROM events WHERE reader_id=? AND entity_id=? AND kind!='capture'")
       .all(owner,meaning).map(row=>event.parse(JSON.parse(String(row.payload))))
@@ -104,9 +113,10 @@ export function registerLibrary(app:FastifyInstance) {
     const events=db.prepare("SELECT payload FROM events WHERE reader_id=? AND kind!='capture' ORDER BY server_sequence")
       .all(readerId).map(row=>event.parse(JSON.parse(String(row.payload))))
     const candidates=items.map(item=>({meaningId:item.id,capturedAt:item.capture.capturedAt}))
+    const adjustedTimes=db.prepare('SELECT event_id AS id,original_time AS original FROM adjusted_times WHERE reader_id=?').all(readerId)
     const filters=db.prepare('SELECT criteria FROM saved_filters WHERE reader_id=? ORDER BY name').all(readerId)
       .map(row=>savedFilter.parse(JSON.parse(String(row.criteria))))
     const eligibleMeaningIds=new Set(items.filter(item=>item.status==='active').map(item=>item.id))
-    return {readerId,timeZone,items,events,conflicts,filters,...dailyQueue({candidates,events,now:new Date(),timeZone,eligibleMeaningIds})}
+    return {readerId,timeZone,items,events,conflicts,filters,adjustedTimes,...dailyQueue({candidates,events,now:new Date(),timeZone,eligibleMeaningIds})}
   })
 }

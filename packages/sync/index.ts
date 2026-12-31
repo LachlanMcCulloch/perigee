@@ -15,6 +15,7 @@ export type Entry=MeaningPatch & {
 }
 export type Mutation=Event|Edit
 export type Library = {
+  adjustedTimes?:{id:string,original:string}[]
   filters?:import("@perigee/shared").SavedFilter[]
   conflicts:Edit[]
   readerId:string
@@ -31,6 +32,7 @@ function project(source:Library, pending:Mutation[], now:Date):Library {
   for(const item of pending) {
     if ("patch" in item) continue
     const existing=byId.get(item.id)
+    if(existing && source.adjustedTimes?.some(t=>t.id===item.id && t.original===item.occurredAt)) continue
     if(existing && JSON.stringify(event.parse(existing))!==JSON.stringify(event.parse(item))) throw Error('Event conflict')
     byId.set(item.id,item)
   }

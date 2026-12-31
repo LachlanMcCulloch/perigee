@@ -58,6 +58,8 @@ function App() {
   const cache = useRef<ReaderCache | null>(null)
   const saving = useRef(false)
   const outbox = useRef<Mutation[]>([])
+  const retries=useRef(0)
+  const retryTimer=useRef<number|undefined>(undefined)
   const flushing = useRef(false)
   const main = useRef<HTMLElement>(null)
 
@@ -140,8 +142,15 @@ function App() {
         }
         await refresh()
       } while (outbox.current.length)
+      retries.current=0
+      window.clearTimeout(retryTimer.current)
     } catch (error) {
       setSaveError(describe(error))
+      if(navigator.onLine && (!(error instanceof ApiError) || error.status>=500 || error.status===429)){
+        const wait=Math.min(60000,1000*2**Math.min(retries.current++,6))
+        window.clearTimeout(retryTimer.current)
+        retryTimer.current=window.setTimeout(()=>void flush(),wait*(1+Math.random()*.25))
+      }
     } finally {
       flushing.current = false
     }
@@ -171,6 +180,7 @@ function App() {
     window.addEventListener('online', resume)
     window.addEventListener('beforeunload', beforeUnload)
     return () => {
+      window.clearTimeout(retryTimer.current)
       document.removeEventListener('visibilitychange',resume)
       window.removeEventListener('storage',onAccountChange)
       window.removeEventListener('online', resume)
@@ -392,6 +402,7 @@ function App() {
               <details><summary>Edit meaning and tags</summary><MeaningEditor key={detail.id} item={detail} save={patch=>saveDetails(detail,patch)} /></details></div>}
           </div>
         </> : page === 'Activity' ? <section className="form-page"><span className="eyebrow">Review history</span><h1>Learning activity</h1><Heatmap library={library} annual />
+          {!!library.adjustedTimes?.length && <p className="notice">Some reviews were dated in the future. Perigee used the server receipt time. Check the clock on your device.</p>}
           {latest && latestWord && <button className="secondary" onClick={()=>void queue({
             v:1,id:crypto.randomUUID(),type:'undo',entityId:latest.entityId,baseRevision:0,
             occurredAt:new Date().toISOString(),payload:{eventId:latest.id}
