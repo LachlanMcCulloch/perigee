@@ -44,6 +44,8 @@ export function registerLibrary(app:FastifyInstance) {
   for(const path of ['captures','sync/push']) {
     app.post('/api/v1/'+path,async(request,reply)=>{
       const principal=app.principal(request,path==='captures'?'capture':undefined)
+      const expected=request.headers['x-perigee-reader']
+      if(expected!==undefined && expected!==principal.readerId) return reply.code(403).send({code:'account_changed',message:'Account changed',requestId:request.id})
       const parsed=(path==='captures'?captures:push).safeParse(request.body)
       if(!parsed.success) return reply.code(400).send({code:'invalid_batch',message:'Invalid batch',requestId:request.id})
       const device=principal.kind==='device'?principal.id:null
@@ -57,7 +59,7 @@ export function registerLibrary(app:FastifyInstance) {
   app.get('/api/v1/entries',async request=>{
     const {readerId}=app.principal(request)
     const timeZone=String(db.prepare('SELECT timezone FROM readers WHERE id=?').get(readerId)!.timezone)
-    const items=db.prepare(`SELECT m.id,e.lemma,m.definition,m.part_of_speech AS partOfSpeech,
+    const items=db.prepare(`SELECT m.id,e.id AS entryId,e.lemma,m.definition,m.part_of_speech AS partOfSpeech,
       s.due_at AS dueAt, c.payload
       FROM meanings m JOIN entries e ON e.reader_id=m.reader_id AND e.id=m.entry_id
       LEFT JOIN schedules s ON s.reader_id=m.reader_id AND s.meaning_id=m.id

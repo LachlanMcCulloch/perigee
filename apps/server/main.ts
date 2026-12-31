@@ -1,3 +1,4 @@
+import { registerGrouping } from './grouping.ts'
 import { registerImports } from './import/index.ts'
 import { fileURLToPath } from 'node:url'
 import serve from '@fastify/static'
@@ -14,6 +15,7 @@ const app=createApp({
 })
 registerLibrary(app)
 registerImports(app)
+registerGrouping(app)
 app.get("/health", async () => ({ok:true}))
 await app.register(serve,{root:fileURLToPath(new URL('../web/dist/',import.meta.url))})
 await app.listen({host:process.env.HOST ?? '127.0.0.1',port:Number(process.env.PORT ?? 3000)})
