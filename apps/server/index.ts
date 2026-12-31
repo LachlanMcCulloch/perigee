@@ -1,3 +1,4 @@
+import { registerAccounts } from './accounts.ts'
 import rateLimit from '@fastify/rate-limit'
 import { randomUUID, timingSafeEqual } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
@@ -119,6 +120,9 @@ export function createApp(options: AppOptions = {}): FastifyInstance {
   })
 
   function issueSession(reply: FastifyReply, readerId: string) {
+    if (db.prepare('SELECT 1 FROM disabled_readers WHERE reader_id=?').get(readerId)) {
+      throw new HttpError(403, 'disabled', 'This account is disabled. Contact your administrator.')
+    }
     const session = token()
     db.prepare('INSERT INTO sessions (reader_id, id, token_hash, expires_at) VALUES (?, ?, ?, ?)')
       .run(readerId, randomUUID(), tokenHash(session), Date.now() + sessionLifetime * 1000)
@@ -161,14 +165,7 @@ export function createApp(options: AppOptions = {}): FastifyInstance {
     return reply.clearCookie(sessionCookie, cookieOptions).code(204).send()
   })
 
-  app.post('/api/v1/admin/readers', async (request, reply) => {
-    const { readerId } = app.principal(request)
-    if (db.prepare('SELECT role FROM readers WHERE id = ?').get(readerId)?.role !== 'admin') {
-      throw new HttpError(403, 'missing_scope', 'This action requires an administrator.')
-    }
-    const createdId = await createLocalReader(db, parse(setupInput, request.body))
-    return reply.code(201).send({ readerId: createdId })
-  })
+  registerAccounts(app)
 
   app.post('/api/v1/devices', async (request, reply) => {
     const { readerId } = app.principal(request)

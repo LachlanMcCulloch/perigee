@@ -79,6 +79,8 @@ export function Auth() {
         setError('Too many attempts. Wait a minute before trying again.')
       } else if (status >= 500) {
         setError('Perigee is temporarily unavailable. Try again in a few minutes.')
+      } else if (error instanceof ApiError && error.code === 'disabled') {
+        setError('This account is disabled. Contact your administrator to restore access.')
       } else if (status === 403 && (!setup || (error instanceof ApiError && error.message.includes('same origin')))) {
         setError('Perigee could not verify this page’s address. Open the original link in a new tab. If this continues, ask the administrator to check the site address.')
       } else if (setup && status === 409) {

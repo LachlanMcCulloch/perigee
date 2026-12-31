@@ -15,3 +15,11 @@ Configure one trusted issuer, client ID, client secret and public HTTPS callback
 An administrator can link the provider’s stable subject to an existing account with `POST /api/v1/admin/oidc-links`. Supply the local `readerId` and the provider’s exact `subject`. This link applies to the configured issuer. Readers start sign-in at `GET /api/v1/oidc/start`. A successful callback issues a local session and redirects to the library’s root URL.
 
 When a trusted proxy rewrites Host, set WEB_ORIGIN to the exact external HTTPS origin without a trailing slash. The server uses PUBLIC_ORIGIN as the fallback when configured. Forwarded host headers do not authorise writes.
+
+## Manage accounts
+
+Open Settings → Manage accounts as an administrator. The directory exposes usernames, IDs, roles and disabled status only. The server checks the caller's active administrator session on every management request. Another administrator must manage your own account. This keeps at least one active administrator.
+
+Revoke sessions, disable and password reset sign out the reader, remove browser push subscriptions and disconnect reading devices. Role changes sign out browsers and clear push subscriptions. Re-enabling restores sign-in access. Pair devices again and re-enrol for push. A password reset changes only the local credential. A linked identity provider retains its own credentials. Disabled accounts cannot sign in through either route.
+
+Deletion requires the exact username and removes the reader's data in one database transaction. Existing backups and data cached offline on other devices may remain. For recovery, use the matching backup on an isolated instance. Migration 0012 adds the disabled reader registry. Follow the backup and rollback steps above before upgrading.

@@ -108,7 +108,7 @@ function isQuiet(time: string, hours: Preferences['quietHours']) {
 
 function enrolled(db: DatabaseSync) {
   return (db.prepare(`SELECT r.id,r.role,r.timezone,p.settings FROM notification_preferences p
-    JOIN readers r ON r.id=p.reader_id`).all() as Reader[]).map(reader => ({
+    JOIN readers r ON r.id=p.reader_id WHERE NOT EXISTS (SELECT 1 FROM disabled_readers WHERE reader_id=r.id)`).all() as Reader[]).map(reader => ({
     id: reader.id,
     settings: settingsFor(reader),
   })).filter(reader => reader.settings.channels.length > 0)

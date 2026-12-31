@@ -106,3 +106,52 @@ test('initial migration is atomic and enforces composite foreign keys', () => {
     db.close()
   }
 })
+
+test('administrator lifecycle isolates readers and protects the acting administrator', async t => {
+  const app = createApp({bootstrapToken})
+  t.after(()=>app.close())
+  const ownerLogin = await request(app,'POST','/setup',{...owner,bootstrapToken})
+  const admin = cookieHeader(ownerLogin)
+  const path = '/admin/readers'
+  const {readerId} = (await request(app,'POST',path,second,admin)).json()
+  const signIn = (password=second.password)=>request(app,'POST','/sessions',{username:second.username,password})
+  const user = cookieHeader(await signIn())
+  const update = (action, fields={}, headers=admin, id=readerId)=>request(app,'POST',path+'/'+id,{action,...fields},headers)
+  assert.equal((await request(app,'GET',path,undefined,user)).statusCode,403)
+  assert.equal((await update('promote',{},user)).statusCode,403)
+  const list = (await request(app,'GET',path,undefined,admin)).json()
+  assert.equal(list.length,2)
+  assert.deepEqual(Object.keys(list[0]).sort(),['disabled','id','role','username'])
+  for (const action of ['disable','demote','delete']) {
+    const fields = action==='delete'?{confirmation:owner.username}:{}
+    assert.equal((await update(action,fields,admin,ownerLogin.json().readerId)).statusCode,409)
+  }
+  const {grant} = (await request(app,'POST','/devices',{name:'reader'},user)).json()
+  assert.equal((await update('revoke')).statusCode,204)
+  assert.equal((await request(app,'GET','/session',undefined,user)).statusCode,401)
+  assert.equal((await request(app,'POST','/devices/exchange',{grant})).statusCode,401)
+  assert.equal((await update('disable')).statusCode,204)
+  assert.equal((await signIn()).statusCode,403)
+  assert.equal((await update('enable')).statusCode,204)
+  const active = cookieHeader(await signIn())
+  assert.equal((await update('reset',{password:'short'})).statusCode,400)
+  const password = 'new synthetic password'
+  assert.equal((await update('reset',{password})).statusCode,204)
+  assert.equal((await request(app,'GET','/session',undefined,active)).statusCode,401)
+  assert.equal((await signIn()).statusCode,401)
+  assert.equal((await update('promote')).statusCode,204)
+  const elevated = cookieHeader(await signIn(password))
+  assert.equal((await request(app,'GET',path,undefined,elevated)).statusCode,200)
+  assert.equal((await update('demote')).statusCode,204)
+  assert.equal((await request(app,'GET',path,undefined,elevated)).statusCode,401)
+  assert.equal((await update('delete',{confirmation:'wrong'})).statusCode,400)
+  for (const id of [readerId,ownerLogin.json().readerId]) {
+    app.db.prepare("INSERT INTO entries VALUES (?, 'a','word')").run(id)
+    app.db.prepare("INSERT INTO meanings(reader_id,id,entry_id) VALUES (?, 'b','a')").run(id)
+    app.db.prepare("INSERT INTO events(reader_id,event_id,entity_id) VALUES (?, 'c','b')").run(id)
+  }
+  assert.equal((await update('delete',{confirmation:second.username})).statusCode,204)
+  assert.equal((await signIn(password)).statusCode,401)
+  assert.deepEqual(app.db.prepare('SELECT reader_id FROM events').all().map(row=>row.reader_id),[ownerLogin.json().readerId])
+  assert.deepEqual(app.db.prepare('PRAGMA foreign_key_check').all(),[])
+})

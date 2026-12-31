@@ -34,7 +34,7 @@ export function tokenHash(value: string): string {
   return createHash('sha256').update(value).digest('hex')
 }
 
-async function hashPassword(value: string): Promise<string> {
+export async function hashPassword(value: string): Promise<string> {
   const salt = randomBytes(16)
   const key = await deriveKey(value, salt, passwordLength) as Buffer
   return [salt.toString('hex'), key.toString('hex')].join(':')
@@ -44,11 +44,13 @@ export async function createLocalReader(
   db: DatabaseSync,
   input: z.input<typeof setupInput>,
   role: 'admin' | 'reader' = 'reader',
+  authorize?: () => void,
 ): Promise<string> {
   const credentials = setupInput.parse(input)
   const hash = await hashPassword(credentials.password)
   const readerId = randomUUID()
   return transaction(db, () => {
+    authorize?.()
     if (role === 'admin' && db.prepare('SELECT 1 FROM readers LIMIT 1').get()) {
       throw new HttpError(409, 'already_configured', 'Setup is already complete.')
     }
@@ -70,7 +72,8 @@ export async function authenticate(db: DatabaseSync, input: z.output<typeof logi
   const salt = stored ? Buffer.from(stored[0], 'hex') : unknownAccountSalt
   const expected = stored ? Buffer.from(stored[1], 'hex') : unknownAccountHash
   const key = await deriveKey(input.password, salt, passwordLength) as Buffer
-  if (!timingSafeEqual(expected, key) || !row) {
+  if (!timingSafeEqual(expected, key) || !row ||
+      !db.prepare('SELECT 1 FROM identities WHERE reader_id=? AND password_hash=?').get(row.reader_id, row.password_hash)) {
     throw new HttpError(401, 'invalid_credentials', 'Invalid username or password.')
   }
   return row.reader_id

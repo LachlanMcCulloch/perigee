@@ -273,3 +273,18 @@ summary:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outli
   .shell .account { gap: 0 }
   .shell .brand span { display: none }
 }
+
+.settings { display: flex; flex-direction: column; margin-inline: auto }
+.settings > h1 { margin: 0 0 12px; outline: none }
+.settings > p { margin: 0 0 12px }
+.settings > .link { align-self: flex-start }
+.settings > section { border: none; padding: 0; margin: 0 }
+.settings > section > h2:first-child { display: none }
+.settings > a { margin-block: 16px; font-size: 14px }
+.settings > .sign-out { margin: 0 }
+.setting-row { display: flex; align-items: center; justify-content: space-between; text-align: left; gap: 10px; width: 100%; padding: 14px 2px; border-bottom: 1px solid var(--line); font-weight: 600 }
+.setting-row span { min-width: 0; overflow-wrap: anywhere }
+.setting-row span[aria-hidden] { font: 24px/1 Georgia, serif; color: var(--accent) }
+.setting-row small { color: var(--muted); text-align: right; font-weight: 400 }
+.setting-row:enabled:hover { background: var(--soft) }
+.settings .destructive { background: #992f22; color: white }
