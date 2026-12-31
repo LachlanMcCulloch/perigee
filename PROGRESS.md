@@ -28,3 +28,4 @@ Read AGENTS.md, ORCHESTRATOR.md and PROGRESS.md. Implement Perigee from the firs
 - Foundation auth throttling (coordinator) node --test tests/server/throttle.test.mjs passed. Setup, sessions and exchange return 429 and Retry-After after 15 requests per minute per IP per route.
 - 1C (web after 1A) c23cc55 passed strict web build and Vite. Browser journey and offline wiring follow.
 - 2 grouping (scheduler worker after ingestion) 8f7feb8 and migration 0004 passed focused HTTP test, undo, atomicity and owner isolation. Moves apply to whole meanings. Identical definition collisions return 409.
+- 4A follow-up 6316108 passed Fengari hook, schema and recovery tests. Bearer header, batching and corrupt queue handling corrected. Device pairing UI and physical KOReader checks pending.
