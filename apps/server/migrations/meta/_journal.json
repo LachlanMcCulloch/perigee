@@ -57,6 +57,13 @@
       "when": 1767225600007,
       "tag": "0007_orbit",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1767225600008,
+      "tag": "0008_retention",
+      "breakpoints": true
     }
   ]
 }

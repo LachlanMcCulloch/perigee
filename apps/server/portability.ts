@@ -110,6 +110,10 @@ export function registerPortability(app: FastifyInstance) {
     }
 
     return transaction(db, () => {
+      const deleted=db.prepare("SELECT 1 FROM tombstones WHERE reader_id=? AND kind=? AND id=?")
+      if(backup.meanings.some(m=>deleted.get(readerId,"meaning",m.id)) || backup.events.some(e=>deleted.get(readerId,"event",e.payload.id))) {
+        throw new HttpError(409,"removed_records","This backup contains permanently removed records.")
+      }
       const canRestore = !db.prepare('SELECT 1 FROM entries WHERE reader_id=? LIMIT 1').get(readerId)
       if (mode === 'preview') return { v: 1, mode, canRestore, counts }
       if (!canRestore) throw new HttpError(409, 'library_not_empty', 'Restore requires an empty library.')

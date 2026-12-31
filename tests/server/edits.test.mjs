@@ -1,3 +1,4 @@
+import {purgeExpired} from '../../apps/server/retention.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createApp} from '../../apps/server/index.ts'
@@ -33,4 +34,13 @@ test('two writers retain conflicts, restore scheduling and preserve original tex
   assert.deepEqual(resolved.batch,[original.id])
   assert.deepEqual(resolved.items[0].occurrences,original.occurrences)
   assert.deepEqual(resolved.items[0].tags,['books'])
+  const trash={...edit,id:"trash",baseRevision:2,patch:{...edit.patch,status:"trash"}}
+  await post(path,trash)
+  const now=Date.now()
+  assert.equal(purgeExpired(app.db,now+29*86400000),0)
+  assert.equal(purgeExpired(app.db,now+31*86400000),1)
+  assert.equal((await post(path,{...edit,id:"stale"})).statusCode,404)
+  await post("captures",{v:1,items})
+  assert.deepEqual((await get()).items,[])
+  assert.equal(app.db.prepare("SELECT count(*) n FROM edits").get().n,0)
 })

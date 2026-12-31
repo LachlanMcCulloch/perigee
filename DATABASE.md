@@ -16,3 +16,5 @@ Use stable opaque IDs generated offline, UTC instants and explicit IANA reader t
 | outbox, jobs, conflicts, tombstones | state, attempts, next_run, cursor, conflicting revisions, minimal deletion markers |
 
 Index reader with due_at, book, normalized form, captured_at and server_sequence. Full text results must be owner-scoped. Preserve distinct histories on splits and merges, never silently relabel existing review events. Purge trashed text, cached indexes and payload copies after retention. Document backup expiry separately.
+
+Trash retention is 30 days from the first transition to Trash. At startup and hourly the server removes expired meanings, review/capture payloads, edit and grouping history for those meanings, and legacy row mappings. It invalidates affected pull cursors and retains minimal ID tombstones. Independent backups and the original immutable KOReader snapshot remain private historical copies and are outside the library purge. Operators must manage snapshot and backup retention separately.

@@ -1,3 +1,4 @@
+import { purgeExpired } from './retention.ts'
 import { registerBooks } from './books.ts'
 import { readFileSync } from 'node:fs'
 import { registerPortability } from './portability.ts'
@@ -18,6 +19,9 @@ const app=createApp({
   databasePath:process.env.DATABASE_PATH ?? 'perigee.sqlite',
   bootstrapToken:process.env.BOOTSTRAP_TOKEN
 })
+purgeExpired(app.db)
+const retentionTimer=setInterval(()=>purgeExpired(app.db),3600000).unref()
+app.addHook("onClose",async()=>clearInterval(retentionTimer))
 registerLibrary(app)
 registerImports(app)
 registerGrouping(app)

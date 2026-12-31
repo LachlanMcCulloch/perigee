@@ -9,6 +9,7 @@ import { registerEdits } from './edits.ts'
 import { transaction } from './database.ts'
 
 export function record(db:DatabaseSync, owner:string, device:string|null, item:Capture|Event) {
+  if(db.prepare("SELECT 1 FROM tombstones WHERE reader_id=? AND kind='event' AND id=?").get(owner,item.id)) return 'duplicate'
   const previous=db.prepare('SELECT payload,device_id FROM events WHERE reader_id=? AND event_id=?').get(owner,item.id)
   const json=JSON.stringify(item)
   if(previous) return previous.payload===json && previous.device_id===device ? 'duplicate':'conflict'

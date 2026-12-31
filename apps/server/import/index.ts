@@ -51,6 +51,7 @@ export function importSnapshot(db:DatabaseSync,owner:string,device:string|null,b
     let added=0
     for(const row of data) {
       const id='legacy_'+digest(JSON.stringify([device,row.word]))
+      if(db.prepare("SELECT 1 FROM tombstones WHERE reader_id=? AND kind='event' AND id=?").get(owner,id)) continue
       const date=new Date(Number(row.create_time??0)*1000)
       if(!Number.isFinite(date.valueOf())) throw invalid()
       const parsed=capture.safeParse({v:1,id,source:'import',word:row.word,capturedAt:date.toISOString(),
