@@ -1,3 +1,4 @@
+import { activity } from '../../packages/scheduling/activity.ts'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { describe, request, write } from './api'
@@ -124,36 +125,16 @@ export function WordDetails({ item, practice }: { item: Entry; practice: () => v
   </section>
 }
 
-function dateKey(time: Date | string, timeZone?: string) {
-  return new Intl.DateTimeFormat('en-CA', { timeZone, dateStyle: 'short' }).format(new Date(time))
-}
-
-function activity(library: Library) {
-  const undone = new Set(library.events.flatMap(event => event.type === 'undo' ? [event.payload.eventId] : []))
-  const days = new Map<string, number>()
-  for (const event of library.events) {
-    if (event.type !== 'review' || undone.has(event.id)) continue
-    const date = dateKey(event.occurredAt, library.timeZone)
-    days.set(date, (days.get(date) ?? 0) + 1)
-  }
-  return days
-}
-
-export function Heatmap({ library }: { library: Library }) {
-  const days = activity(library)
-  const count = 7 * 18
-  const today = new Date()
+export function Heatmap({ library, annual=false }: { library: Library, annual?:boolean }) {
+  const stats=activity(library.events,library.timeZone,new Date())
+  const shown=stats.days.slice(annual ? 0 : -126)
   return <>
-    <div className="heatmap" role="img" aria-label={days.size + ' active days recorded. Chart shows the last ' + count + ' days.'}>
-      {Array.from({ length: count }, (_, index) => {
-        const day = new Date(today)
-        day.setDate(today.getDate() - count + 1 + index)
-        const label = dateKey(day, library.timeZone)
-        const reviews = days.get(label) ?? 0
-        return <span key={label} className={reviews ? 'active' : ''} title={label + ' · ' + reviews + ' reviews'} />
-      })}
+    <div className="heatmap" style={annual?{gridTemplateColumns:'repeat(53,minmax(0,1fr))',gap:2}:undefined}
+      role="img" aria-label={stats.lifetime+' active days recorded. Chart shows the last '+shown.length+' days.'}>
+      {shown.map(({date,count})=><span key={date} className={count?'active':''} title={date+' · '+count+' reviews'} />)}
     </div>
-    <p className="dim">{days.size} {days.size === 1 ? 'active day' : 'active days'}</p>
+    <p className="dim">{stats.current} day streak · {stats.lifetime} active days</p>
+    {annual && <p>Longest streak {stats.longest} days · {stats.week} of the last 7 days · {stats.month} of the last 30 days</p>}
   </>
 }
 
@@ -186,7 +167,7 @@ export function Dashboard({ library, start, browse, select, books, filter, showA
       <dl className="metrics">
         <div><dt>Words saved</dt><dd>{library.items.length}</dd></div>
         <div><dt>In review</dt><dd>{library.items.filter(item => item.dueAt).length}</dd></div>
-        <div><dt>Active days</dt><dd>{activity(library).size}</dd></div>
+        <div><dt>Active days</dt><dd>{activity(library.events,library.timeZone,new Date()).lifetime}</dd></div>
       </dl>
     </div>
     <div className="lower">

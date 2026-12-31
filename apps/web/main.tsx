@@ -289,7 +289,7 @@ function App() {
             </section>
             {detail && <div className="inspector"><button className="mobile-back link" onClick={() => { setMobileDetail(false); main.current?.focus() }}>‹　Library</button><WordDetails item={detail} practice={() => start(library, detail)} /></div>}
           </div>
-        </> : page === 'Activity' ? <section className="form-page"><span className="eyebrow">Review history</span><h1>Learning activity</h1><Heatmap library={library} /></section>
+        </> : page === 'Activity' ? <section className="form-page"><span className="eyebrow">Review history</span><h1>Learning activity</h1><Heatmap library={library} annual /></section>
         : page === 'Capture' ? <CaptureForm saved={async () => { await refresh(); go('Library'); setBook(''); setQuery(''); setNotice('Word saved.') }} />
         : <section className="form-page"><h1>Settings</h1>
           <label>Appearance<select value={theme} onChange={event => setTheme(event.target.value as Theme)}><option value="system">Follow system</option><option value="light">Equinox · Light</option><option value="dark">Eclipse · Dark</option></select></label>
