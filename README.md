@@ -21,3 +21,21 @@ For the built server use `npm start -w apps/server` with a private BOOTSTRAP_TOK
 Read [AGENTS](AGENTS.md), [orchestration](ORCHESTRATOR.md), [current state](PROGRESS.md), [roadmap](ROADMAP.md) and [queue](TASKS.md). See [research](docs/RESEARCH.md) for evidence and remaining device checks. [Issues](https://github.com/LachlanMcCulloch/perigee/issues) track release gates.
 
 Licensed under [AGPLv3](LICENSE). Third-party data, libraries and fonts retain their own terms.
+
+### Local development on macOS
+
+With Node 24 installed, run `npm run dev` from the repository root.
+Open http://localhost:5173/sign-in in Chrome. Wait for the API to start before signing in.
+The launcher installs dependencies on first run and after lockfile changes.
+It uses the same local UAT database as `bash run-local.sh`. Stop one mode with
+Control-C before starting the other. On a fresh database, use the setup token printed in Terminal.
+
+Vite serves the web app and proxies API calls to Fastify on loopback port 4318.
+CSS and compatible React component edits update in place. Other edits can reload
+the page. Node watches imported server files and restarts the API on changes.
+After pulling new commits, restart the command. Use `bash run-local.sh` on port
+4317 to test the built offline app and service worker.
+
+To check Fast Refresh, start dev mode in a clean disposable checkout with a
+fresh local database. Run `node tests/web/hot-reload.mjs` from another terminal.
+The test temporarily edits views.tsx and restores it. Set CHROMIUM to your browser executable.

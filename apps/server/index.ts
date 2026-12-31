@@ -45,8 +45,8 @@ function parse<T>(schema: z.ZodType<T>, data: unknown): T {
 
 export function createApp(options: AppOptions = {}): FastifyInstance {
   const webOrigin = options.webOrigin
-  if (webOrigin !== undefined && ((!webOrigin.startsWith('https://') && webOrigin !== 'http://localhost:4317') || new URL(webOrigin).origin !== webOrigin)) {
-    throw new Error('The web origin must be an HTTPS origin without a path or http://localhost:4317.')
+  if (webOrigin !== undefined && ((!webOrigin.startsWith('https://') && !['http://localhost:4317', 'http://localhost:5173'].includes(webOrigin)) || new URL(webOrigin).origin !== webOrigin)) {
+    throw new Error('The web origin must be an HTTPS origin without a path or a supported localhost origin.')
   }
   const app = fastify({ bodyLimit: 1024 * 1024 })
   const authenticatedDevices = new WeakMap<FastifyRequest, Principal>()

@@ -8,3 +8,4 @@ dist/
 data/
 backups/
 .DS_Store
+.local-installed
