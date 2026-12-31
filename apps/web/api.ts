@@ -5,10 +5,12 @@ export type { Capture, Event }
 export type {Library,Entry} from '../../packages/sync/index.ts'
 
 export class ApiError extends Error {
+  code?: string
   status: number
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, code?: string) {
     super(message)
+    this.code = code
     this.status = status
   }
 }
@@ -22,7 +24,7 @@ export async function request<T>(path: string, body?: object, readerId?:string):
   if (!result.ok) {
     const body = await result.json().catch(() => null)
     const message = body?.message ?? body?.error?.message
-    throw new ApiError(result.status, typeof message === 'string' ? message : 'The server could not complete the request.')
+    throw new ApiError(result.status, typeof message === 'string' ? message : 'The server could not complete the request.', body?.code)
   }
   return result.status === 204 ? undefined as T : result.json()
 }

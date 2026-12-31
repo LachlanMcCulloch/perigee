@@ -238,5 +238,11 @@ summary:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outli
 .password-field { display: grid; grid-template-columns: 1fr auto; align-items: center; row-gap: 6px; min-width: 0 }
 .password-field > input, .password-field > small { grid-column: 1 / -1 }
 .password-field .link { padding-inline: 0 }
-.auth-card [aria-invalid="true"] { border-color: var(--accent) }
-#auth-error { background: var(--bg); border-left: 3px solid var(--accent); color: var(--ink); margin: 0; font-size: 15px }
+:root { --error: #ab202b; --error-bg: #fff1ef }
+:root[data-theme="dark"] { --error: #ffaaa9; --error-bg: #391e2e }
+.auth-field { display: grid; gap: 6px; min-width: 0 }
+.auth-card input[aria-invalid="true"] { border-color: var(--error); outline-color: var(--error); background: var(--error-bg) }
+.field-error { color: var(--error); font-weight: 550 }
+#auth-error { background: var(--error-bg); border-left: 3px solid var(--error); color: var(--error); margin: 0; font-size: 15px }
+#auth-error[data-system="true"] { background: var(--bg); color: var(--ink); border-color: var(--accent) }
+.auth-card button:disabled[aria-busy="false"] { cursor: not-allowed; opacity: .5 }

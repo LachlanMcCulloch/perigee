@@ -1,5 +1,6 @@
 import { BulkCapture } from './bulk'
 import { activity } from '../../packages/scheduling/activity.ts'
+import { authIssue, FieldError } from './validation'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { ApiError, describe, request, write } from './api'
@@ -14,37 +15,36 @@ export function Auth({ ready }: { ready: () => Promise<void> }) {
 
   const [visible, setVisible] = useState(false)
   const [caps, setCaps] = useState(false)
-  const [invalid, setInvalid] = useState('')
+  const [issues, setIssues] = useState<Record<string, string>>({})
+  const [canCreate, setCanCreate] = useState(false)
+  const [system, setSystem] = useState(false)
 
-  function clearError() {
-    setError('')
-    setInvalid('')
+  function check(input: HTMLInputElement, reveal: boolean) {
+    const message = authIssue(input.name, input.value)
+    input.setCustomValidity(message)
+    if (reveal || issues[input.name]) setIssues(old => ({ ...old, [input.name]: message }))
+    if (setup) setCanCreate(!!input.form?.matches(':valid'))
+  }
+
+  function field(name: string) {
+    return {
+      name, required: true, readOnly: busy,
+      'aria-invalid': !!issues[name],
+      'aria-describedby': issues[name] ? name + '-error' : undefined,
+    }
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (busy) return
     const form = event.currentTarget
     const fields = new FormData(form)
     const credentials = { username: String(fields.get('username')).trim(), password: String(fields.get('password')) }
-    function reject(field: string, message: string) {
-      setInvalid(field)
-      setError(message)
-      form.querySelector<HTMLInputElement>(`[name="${field}"]`)?.focus()
-    }
-    if (!credentials.username) return reject('username', 'Enter your username.')
-    if (!/^[a-z0-9][a-z0-9_.@-]{0,127}$/.test(credentials.username.toLowerCase())) {
-      return reject('username', 'Start with a letter or number. Use up to 128 characters including A–Z, 0–9, dots, underscores, @ or hyphens. No spaces.')
-    }
-    if (!credentials.password) return reject('password', 'Enter your password.')
-    if (credentials.password.length < 12 || credentials.password.length > 256) {
-      return reject('password', 'Use a password with 12 to 256 characters. Passwords are case-sensitive.')
-    }
-    if (setup && !String(fields.get('bootstrapToken')).trim()) {
-      return reject('bootstrapToken', 'Enter the bootstrap token from your setup file.')
-    }
+    for (const input of form.querySelectorAll('input')) check(input, true)
+    if (!form.reportValidity()) return
     let accepted = false
     setBusy(true)
-    clearError()
+    setError('')
     try {
       await request(setup ? 'setup' : 'sessions', setup ? {
         ...credentials,
@@ -57,7 +57,14 @@ export function Auth({ ready }: { ready: () => Promise<void> }) {
       await ready()
     } catch (error) {
       const status = error instanceof ApiError ? error.status : 0
-      if (accepted) {
+      setSystem(accepted || !status || status >= 500 || status === 429)
+      if (setup && !accepted && error instanceof ApiError && error.code === 'invalid_bootstrap_token') {
+        setIssues({ bootstrapToken: 'This token is invalid. Copy the current token from Terminal.' })
+        setCanCreate(false)
+        const token = form.querySelector<HTMLInputElement>('[name=bootstrapToken]')
+        token?.setCustomValidity('Invalid token')
+        token?.focus()
+      } else if (accepted) {
         setError(status === 401
           ? 'Your details were accepted, but your session could not be verified. Open Perigee in its own tab, allow cookies for this site and sign in again.'
           : 'Your details were accepted, but your library could not load. Check your connection and reload the page.')
@@ -83,25 +90,49 @@ export function Auth({ ready }: { ready: () => Promise<void> }) {
     <Orbit />
     <span className="eyebrow">Words worth returning to</span>
     <h1>{setup ? 'Set up Perigee' : 'Sign in to Perigee'}</h1>
-    <form onSubmit={submit} noValidate onChange={clearError}>
-      <label>Username<input autoComplete="username" autoCapitalize="none" spellCheck={false} name="username" required
-        aria-invalid={invalid === 'username'} aria-describedby={invalid === 'username' ? 'auth-error' : undefined} /></label>
+    <form onSubmit={submit}
+      onInput={event => {
+        if (event.target instanceof HTMLInputElement) {
+          setError('')
+          check(event.target, false)
+        }
+      }}
+      onBlur={event => {
+        if (event.target instanceof HTMLInputElement && !(event.target.validity.customError && issues[event.target.name])) check(event.target, true)
+      }}
+      onInvalid={event => {
+        event.preventDefault()
+        const input = event.target
+        if (input instanceof HTMLInputElement) {
+          if (!input.validity.customError) check(input, true)
+          else setIssues(old => ({ ...old, [input.name]: input.validationMessage }))
+          input.form?.querySelector<HTMLInputElement>('input:invalid')?.focus()
+        }
+      }}>
+      <div className="auth-field">
+        <label htmlFor="username">Username</label>
+        <input id="username" autoComplete="username" autoCapitalize="none" spellCheck={false} {...field('username')} />
+        <FieldError name="username" message={issues.username} />
+      </div>
       <div className="password-field">
         <label htmlFor="password">Password</label>
         <button className="link" type="button" onClick={() => setVisible(!visible)}>{visible ? 'Hide password' : 'Show password'}</button>
         <input id="password" autoComplete={setup ? 'new-password' : 'current-password'} type={visible ? 'text' : 'password'}
-          name="password" required autoCapitalize="none" spellCheck={false} aria-invalid={invalid === 'password'}
-          aria-describedby={invalid === 'password' ? 'auth-error' : undefined}
+          {...field('password')} autoCapitalize="none" spellCheck={false}
           onKeyDown={e => setCaps(e.getModifierState('CapsLock'))} onKeyUp={e => setCaps(e.getModifierState('CapsLock'))}
           onBlur={() => setCaps(false)} />
+        <FieldError name="password" message={issues.password} />
         {caps && <small role="status">Caps Lock is on.</small>}
       </div>
-      {setup && <label>Bootstrap token<input autoComplete="off" type="password" name="bootstrapToken" required
-        aria-invalid={invalid === 'bootstrapToken'} aria-describedby={invalid === 'bootstrapToken' ? 'auth-error' : undefined} /></label>}
-      {error && <p className="notice" id="auth-error" role="alert">{error}</p>}
-      <button className="primary" disabled={busy}>{busy ? 'Connecting…' : setup ? 'Create account' : 'Sign in'}</button>
+      {setup && <div className="auth-field">
+        <label htmlFor="bootstrapToken">Bootstrap token</label>
+        <input id="bootstrapToken" autoComplete="off" data-1p-ignore="true" type="password" {...field('bootstrapToken')} />
+        <FieldError name="bootstrapToken" message={issues.bootstrapToken} />
+      </div>}
+      {error && <p className="notice" data-system={system} id="auth-error" role="alert">{error}</p>}
+      <button className="primary" disabled={busy || (setup && !canCreate)} aria-busy={busy}>{busy ? 'Connecting…' : setup ? 'Create account' : 'Sign in'}</button>
     </form>
-    <button className="link" onClick={() => { setSetup(!setup); setVisible(false); clearError() }} disabled={busy}>
+    <button className="link" onClick={() => { setSetup(!setup); setVisible(false); setIssues({}); setError(''); setCanCreate(false) }} disabled={busy}>
       {setup ? 'Back to sign in' : 'First-time setup'}
     </button>
   </section>

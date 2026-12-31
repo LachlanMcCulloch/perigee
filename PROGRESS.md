@@ -83,3 +83,4 @@ Read AGENTS.md, ORCHESTRATOR.md, PROGRESS.md and HANDOVER.md. Resume from the ve
 - Mac local UAT launcher. Exact localhost origin with Secure cookies. npm ci and web build passed in a clean archive. Chromium setup and reload passed on Linux with temporary data, three origin tests passed. macOS untested.
 - UAT password feedback. Removed persistent hint from sign-in and setup. npm run test:browser passed including initial render, typing, invalid submission and correction.
 - Local dev mode. npm run build and npm test passed (42 Node, Python and Lua checks). Chromium Fast Refresh preserved input. Confirmed Node watch restart and synthetic setup via the development proxy on Linux.
+- UAT authentication feedback. Inline red validation on blur, native submission blocking, disabled invalid setup and token-specific feedback. npm run test:browser passed including zero invalid submit events and POSTs, token retry and sign-in. 1Password extension behaviour unverified.
