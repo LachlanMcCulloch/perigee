@@ -41,3 +41,4 @@ Read AGENTS.md, ORCHESTRATOR.md and PROGRESS.md. Implement Perigee from the firs
 - 2 production dictionary (coordinator) pinned wordnet-db 3.1.14, preserved embedded WordNet 3.1 terms, real offset lookups and journey tests passed. Morphology is heuristic. Browser test passed with local corpus.
 - 8 transfer (web) 38bee14 strict web build passed. Integrated personal exports, restore preview and KOReader snapshot upload in Settings.
 - 2/5/7 editing (coordinator + editor 38ffff2) tests/server/edits, tests/sync and tests/portability passed. Whole-meaning definition, tag and status edits are durable, revision conflicts retain both versions, original occurrences preserved. Trash expiry and saved filters pending.
+- 6A adapter (orbit worker) b272eaa passed 5 synthetic tests and strict server build. Verified against public BookOrbit source 432432a74c. No live library queried.
