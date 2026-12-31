@@ -2,7 +2,8 @@ import { Notifications } from './notifications'
 import { Books } from './books'
 import { MeaningEditor } from './editor'
 import type { Mutation } from '../../packages/sync/index.ts'
-import type { MeaningPatch } from '@perigee/shared'
+import {dailyQueue} from '@perigee/scheduling'
+import type { SavedFilter,MeaningPatch } from '@perigee/shared'
 import { Transfer } from './transfer'
 import { Devices } from './devices'
 import { ReaderCache } from '../../packages/sync/index.ts'
@@ -42,7 +43,10 @@ function App() {
   const [theme, setTheme] = useState<Theme>(savedTheme)
   const [systemDark, setSystemDark] = useState(() => matchMedia('(prefers-color-scheme: dark)').matches)
   const [query, setQuery] = useState('')
-  const [stateFilter,setStateFilter]=useState('')
+  const [stateFilter,setStateFilter]=useState<SavedFilter['status']>('')
+  const [source,setSource]=useState<SavedFilter['source']>('')
+  const [tag,setTag]=useState('')
+  const [filterName,setFilterName]=useState('')
   const [book, setBook] = useState('')
   const [selected, setSelected] = useState('')
   const [mobileDetail, setMobileDetail] = useState(false)
@@ -206,6 +210,7 @@ function App() {
 
   function filter(title: string) {
     go('Library')
+    setTag(''); setStateFilter(''); setSource(''); setQuery('')
     setBook(title)
     setSelected('')
   }
@@ -265,6 +270,7 @@ function App() {
       await cache.current?.logout()
       cache.current = null
       setLibrary(null)
+      setTag(''); setStateFilter(''); setSource(''); setFilterName('')
       setQuery('')
       setBook('')
       setSelected('')
@@ -291,9 +297,35 @@ function App() {
   const books = library ? [...new Set(library.items.flatMap(item => item.capture.book?.title ? [item.capture.book.title] : []))] : []
   const filtered = library?.items.filter(item =>
     (stateFilter ? item.status===stateFilter : item.status!=='trash') &&
-    (!book || item.occurrences.some(c=>c.book?.title===book)) &&
+    (!tag || item.tags.includes(tag)) &&
+    item.occurrences.some(c=>(!book || c.book?.title===book) && (!source || source===c.source)) &&
     [item.lemma,item.definition,...item.tags,...item.occurrences.flatMap(c=>[c.word,c.book?.title,c.book?.author])]
       .some(value => value?.toLowerCase().includes(query.trim().toLowerCase()))) ?? []
+  function applyFilter(value?:SavedFilter){
+    setQuery(value?.query??'');setBook(value?.book??'');setStateFilter(value?.status??'')
+    setSource(value?.source??'');setTag(value?.tag??'');setFilterName(value?.name??'')
+  }
+  async function saveFilter(remove=false){
+    if(!library) return
+    try{
+      if(remove){
+        const response=await fetch('/api/v1/filters/'+encodeURIComponent(filterName),{method:'DELETE',headers:{'X-Perigee-Reader':library.readerId}})
+        if(!response.ok) throw new ApiError(response.status,'Unable to remove filter.')
+        setFilterName('')
+      } else await request('filters',{name:filterName.trim(),query,book,status:stateFilter,tag,source},library.readerId)
+      await refresh()
+    }catch(error){setNotice(describe(error))}
+  }
+  function filteredSession(practice:boolean){
+    if(!library) return
+    const active=filtered.filter(item=>item.status==='active')
+    const {batch}=dailyQueue({events:library.events,now:new Date(),timeZone:library.timeZone,
+      candidates:library.items.map(item=>({meaningId:item.id,capturedAt:item.capture.capturedAt})),
+      eligibleMeaningIds:new Set(active.map(item=>item.id))})
+    const entries=practice?active.slice(0,5):active.filter(item=>batch.includes(item.id)).sort((a,b)=>batch.indexOf(a.id)-batch.indexOf(b.id))
+    if(!entries.length){setNotice('No matching words are ready.');return}
+    setSession({entries,attempts:[],practice,initialReviewed:library.reviewed})
+  }
   const detail = filtered.find(word => word.id === selected) ?? filtered[0]
 
   return <div className={library ? 'shell' : 'signed-out'}>
@@ -331,11 +363,24 @@ function App() {
           <div className={'splitview' + (mobileDetail && detail ? ' viewing-word' : '')}>
             <section className="word-list">
               <div className="filters"><label>Search words<input type="search" placeholder="Word, meaning or book" value={query} onChange={event => setQuery(event.target.value)} /></label>
-                <label>State<select value={stateFilter} onChange={event=>setStateFilter(event.target.value)}>
+                <label>State<select value={stateFilter} onChange={event=>setStateFilter(event.target.value as SavedFilter['status'])}>
                   <option value="">All except trash</option>
                   {['active','known','suspended','ignored','trash'].map(s=><option key={s} value={s}>{s}</option>)}
                 </select></label>
                 <label>Source book<select value={book} onChange={event => setBook(event.target.value)}><option value="">All books</option>{books.map(title => <option key={title}>{title}</option>)}</select></label></div>
+              <details><summary>Collections and practice</summary>
+                <label>Tag<select value={tag} onChange={e=>setTag(e.target.value)}><option value="">All tags</option>
+                  {[...new Set(library.items.flatMap(i=>i.tags))].sort().map(t=><option key={t}>{t}</option>)}</select></label>
+                <label>Source<select value={source} onChange={e=>setSource(e.target.value as SavedFilter['source'])}>
+                  <option value="">All sources</option><option value="manual">Manual</option><option value="koreader">KOReader</option><option value="import">Import</option></select></label>
+                <label>Collection name<input maxLength={64} value={filterName} onChange={e=>setFilterName(e.target.value)}/></label>
+                <button className="secondary" disabled={!filterName.trim()} onClick={()=>saveFilter()}>Save filters</button>
+                <button className="link" onClick={()=>applyFilter()}>Clear</button>
+                {library.filters?.map(f=><p key={f.name}><button className="link" onClick={()=>applyFilter(f)}>{f.name}</button>
+                  {filterName===f.name&&<button className="secondary" onClick={()=>saveFilter(true)}>Remove collection</button>}</p>)}
+                <p><button className="secondary" onClick={()=>filteredSession(false)}>Review matching words</button>
+                <button className="link" onClick={()=>filteredSession(true)}>Free practice</button></p>
+              </details>
               {filtered.length ? <WordRows items={filtered} select={select} selected={detail?.id} /> : <p>{library.items.length ? 'No words match your search.' : 'Your library is empty.'}</p>}
             </section>
             {detail && <div className="inspector"><button className="mobile-back link" onClick={() => { setMobileDetail(false); main.current?.focus() }}>‹　Library</button><WordDetails item={detail} practice={() => start(library, detail)} />

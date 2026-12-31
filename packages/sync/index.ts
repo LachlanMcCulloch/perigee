@@ -15,6 +15,7 @@ export type Entry=MeaningPatch & {
 }
 export type Mutation=Event|Edit
 export type Library = {
+  filters?:import("@perigee/shared").SavedFilter[]
   conflicts:Edit[]
   readerId:string
   timeZone:string

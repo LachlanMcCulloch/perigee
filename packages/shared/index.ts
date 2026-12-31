@@ -48,3 +48,13 @@ export const edit=z.strictObject({
 })
 export type MeaningPatch=z.infer<typeof meaningPatch>
 export type Edit=z.infer<typeof edit>
+
+export const savedFilter=z.strictObject({
+  name:z.string().trim().min(1).max(64),
+  query:z.string().max(256),
+  book:z.string().max(256),
+  status:z.union([meaningPatch.shape.status,z.literal('')]),
+  tag:z.string().max(64),
+  source:z.union([capture.shape.source,z.literal('')])
+})
+export type SavedFilter=z.infer<typeof savedFilter>

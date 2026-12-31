@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import type { FastifyInstance } from 'fastify'
-import { captures, push, event, type Capture, type Event } from '@perigee/shared'
+import { savedFilter, captures, push, event, type Capture, type Event } from '@perigee/shared'
 import { lookupEnglish as lookup } from '../../packages/dictionary/wordnet.ts'
 import { dailyQueue, replay } from '@perigee/scheduling'
 
@@ -48,6 +48,18 @@ export function record(db:DatabaseSync, owner:string, device:string|null, item:C
 export function registerLibrary(app:FastifyInstance) {
   const db=app.db
   registerEdits(app)
+  app.post('/api/v1/filters',async(req,reply)=>{
+    const {readerId}=app.principal(req)
+    const input=savedFilter.safeParse(req.body)
+    if(!input.success) return reply.code(400).send({code:'invalid_filter',message:'Check the filter fields.',requestId:req.id})
+    db.prepare('INSERT OR REPLACE INTO saved_filters VALUES(?,?,?)').run(readerId,input.data.name,JSON.stringify(input.data))
+    return reply.code(204).send()
+  })
+  app.delete<{Params:{name:string}}>('/api/v1/filters/:name',async(req,reply)=>{
+    const {readerId}=app.principal(req)
+    db.prepare('DELETE FROM saved_filters WHERE reader_id=? AND name=?').run(readerId,req.params.name)
+    return reply.code(204).send()
+  })
   for(const path of ['captures','sync/push']) {
     app.post('/api/v1/'+path,async(request,reply)=>{
       const principal=app.principal(request,path==='captures'?'capture':undefined)
@@ -92,7 +104,9 @@ export function registerLibrary(app:FastifyInstance) {
     const events=db.prepare("SELECT payload FROM events WHERE reader_id=? AND kind!='capture' ORDER BY server_sequence")
       .all(readerId).map(row=>event.parse(JSON.parse(String(row.payload))))
     const candidates=items.map(item=>({meaningId:item.id,capturedAt:item.capture.capturedAt}))
+    const filters=db.prepare('SELECT criteria FROM saved_filters WHERE reader_id=? ORDER BY name').all(readerId)
+      .map(row=>savedFilter.parse(JSON.parse(String(row.criteria))))
     const eligibleMeaningIds=new Set(items.filter(item=>item.status==='active').map(item=>item.id))
-    return {readerId,timeZone,items,events,conflicts,...dailyQueue({candidates,events,now:new Date(),timeZone,eligibleMeaningIds})}
+    return {readerId,timeZone,items,events,conflicts,filters,...dailyQueue({candidates,events,now:new Date(),timeZone,eligibleMeaningIds})}
   })
 }

@@ -15,6 +15,10 @@ test('two writers retain conflicts, restore scheduling and preserve original tex
   cookie=auth.headers['set-cookie'].split(';')[0]
   const get=async()=> (await app.inject({url:'/api/v1/entries',headers:{cookie}})).json()
   await post('captures',{v:1,items})
+  const filter={name:"Trees",tag:"spring",source:"koreader",status:"active",query:"",book:""}
+  assert.equal((await post("filters",{...filter,readerId:"other"})).statusCode,400)
+  assert.equal((await post("filters",filter)).statusCode,204)
+  assert.deepEqual((await get()).filters,[filter])
   const original=(await get()).items[0]
   const edit={v:1,id:'one',entityId:original.id,baseRevision:0,patch:{definition:'foliage',tags:['spring'],status:'suspended'}}
   const path='meanings/edit'
