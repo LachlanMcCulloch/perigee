@@ -1,16 +1,16 @@
 # Visual checkpoints
 1. Open docs/directions.html locally. Compare Lunar, Eclipse and Equinox at identical content. Each column has Today, prompt, answer, Library and detail. These static studies use synthetic data. Record the owner's selection before building the interactive prototype.
-2. Demonstrate dashboard → review → hint → reveal → rating → undo → batch summary and library → search → detail → change sense. Verify empty, offline, pending, error and long-text states. Obtain approval before treating the prototype as the implementation reference.
+2. Use the approved [interactive prototype](docs/prototype.html) and [review motion](MOTION.md) for implementation. Verify the production equivalents with long text, empty results, offline, pending and error states.
 3. Before release review physical iPhone, Android and desktop layouts, keyboard and screen reader flow, zoom, reduced motion, safe areas, focus, contrast and 44px minimum touch areas. Obtain final polish approval.
 
 Use literary serif faces for words and passages, sans for controls. Keep orbit artwork decorative and out of reading text. Show one dominant next step. Use labels alongside colour. Support light, dark and system modes for the selected direction. Keep the desktop reading column bounded and use extra width for navigation and related context.
 
 Approved direction for checkpoint 1 — Equinox light and Eclipse dark. Follow the system preference initially and offer manual selection.
 
-## Checkpoint 2 preview
-Open [prototype.html](docs/prototype.html) locally. The moon or sun toggles themes. Settings restores system mode, simulates sync conditions and resets the sample set. Try a batch, undo a rating, search for bank, change its meaning, then practise it. The preview stores sample changes in browser storage where supported. Scheduling, network and historical metrics are simulated. Owner review is pending.
+## Checkpoint 2 implementation reference
+Open [prototype.html](docs/prototype.html) locally. The moon or sun toggles themes. Settings restores system mode, simulates sync conditions and resets the sample set. Try a batch, undo a rating, search for bank, change its meaning, then practise it. The preview stores sample changes in browser storage where supported. Scheduling, network and historical metrics are simulated. Review interactions and motion are approved.
 
-Both themes use the same geometry and typography. Use 6px corners for fields, buttons, cards and quotes. Keep the avatar circular. Theme changes affect colour and backgrounds only.
+Both themes use the same geometry and typography. Use 6px corners for fields, buttons, standard cards and quotes. The desktop review sheet uses 12px corners. Keep the avatar circular. Theme changes affect colour and backgrounds only.
 Inset dropdown carets 14px from the right edge and reserve 42px for the indicator and its spacing.
 
 ## Responsive navigation

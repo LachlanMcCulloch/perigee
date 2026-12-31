@@ -7,9 +7,9 @@ Use a capable coordinator at medium reasoning. Start with at most three concurre
 Give each worker a separate worktree or exclusive paths and a small contract. Only the coordinator edits the lockfile, shared schema, migrations index, execution tracker and release configuration. Workers request dependency changes. Stop duplicate work. Merge small changes one at a time and run affected tests before assigning dependent work.
 
 ## Initial parallel plan
-1. Coordinator owns issue 1A. Define shared schemas for reader, capture, event, acknowledgement and cursor. Publish synthetic fixture pairs and negative cases. Pin API and SQLite revision together.
+1. Coordinator owns slice 1A under issue 1. See [HANDOVER.md](HANDOVER.md) for path assignments and evidence. Define shared schemas for reader, capture, event, acknowledgement and cursor. Publish synthetic fixture pairs and negative cases. Pin API and SQLite revision together.
 2. When 1A passes, dispatch 1B server identity and owner-scoped storage, 2A dictionary fixtures and local lookup adapter, 3A pure scheduling reducer. Each must consume shared contracts. Use the tests directory only through an assigned subfolder. Keep migrations with 1B.
-3. Move freed slots to plugin queue and simulated network (4A), UI shell after design approval (1C), and import mapping (2B). Coordinate server ingestion after 1B. Demonstrate one synthetic lookup through to persistent review before requesting a pilot.
+3. Move freed slots to plugin queue and simulated network (4A), UI shell using approved DESIGN.md and MOTION.md (1C), and import mapping (2B). Coordinate server ingestion after 1B. Demonstrate one synthetic lookup through to persistent review before requesting a pilot.
 4. Follow TASKS.md for remaining prerequisites. Parallelise sync, enrichment and operations behind stable interfaces. Treat ROADMAP.md as cumulative release checks. Never close a gate until its acceptance evidence is recorded.
 
 ## Worker brief

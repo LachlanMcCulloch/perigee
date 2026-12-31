@@ -8,3 +8,4 @@
 - Q39–44. Exception-based autonomy with three visual approvals. Adaptive resource use, three designs then prototype, validation before implementation, ephemeral testing and explicit production approval.
 - Deferred beyond v1. Anki interchange, object storage destinations, mobile sharing, browser extension, other readers, embedded BookOrbit capture, social sharing and offline Kindle reviews.
 - Proposed defaults pending pilot data. Recent means captures in the previous seven days. Mastered means a scheduled interval of at least 90 days. Keep thresholds configurable internally and document them in analytics.
+- Review motion approved at cff27e6. Use the interactive prototype, DESIGN.md and MOTION.md as the implementation reference. Final release polish remains subject to owner review.

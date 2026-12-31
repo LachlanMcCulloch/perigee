@@ -5,6 +5,8 @@ Perigee is a self-hosted vocabulary companion for people who read with KOReader.
 
 **Pre-alpha design and engineering scaffold.** There is no installable app or plugin yet. All features in the [product brief](PRD.md) are targets. Open the [interactive prototype](docs/prototype.html) or [design studies](docs/directions.html) locally in a browser. Examples are fictional.
 
+Start with the [orchestrator handover](HANDOVER.md), [approved design](DESIGN.md) and [motion specification](MOTION.md).
+
 ## Run the feasibility checks
 Use Node 24, npm and Python 3 with SQLite. Run `npm ci` then `npm test`. Open tests/browser.html locally after installation to inspect the browser replay. No service, reader data or network account is needed to run the tests.
 

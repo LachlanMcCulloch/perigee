@@ -3,7 +3,7 @@
 Each row is a parent issue. Split by module before dispatch. Record each child’s owner, dependency, test and result in PROGRESS.md.
 
 ### 1. Foundation
-Depends on —.
+Ready to begin with [slice 1A](HANDOVER.md).
 
 Freeze shared schemas, then implement Fastify, Drizzle migrations, local login, OIDC and PWA shell.
 
@@ -17,7 +17,7 @@ Build WordNet adapter, meaning library, manual and bulk capture and snapshot imp
 Acceptance — Restore source backup, import twice without duplication, retain context and historical fields, test split and merge.
 
 ### 3. Learning
-Depends on 1 contracts, 2 fixtures, design approval.
+Depends on 1 contracts and 2 fixtures. Design and review motion are approved.
 
 Share FSRS replay across clients and build daily sessions, dashboard and undo.
 
