@@ -1,3 +1,4 @@
+import { Books } from './books'
 import { MeaningEditor } from './editor'
 import type { Mutation } from '../../packages/sync/index.ts'
 import type { MeaningPatch } from '@perigee/shared'
@@ -320,6 +321,7 @@ function App() {
         : <section className="form-page"><h1>Settings</h1>
           <label>Appearance<select value={theme} onChange={event => setTheme(event.target.value as Theme)}><option value="system">Follow system</option><option value="light">Equinox · Light</option><option value="dark">Eclipse · Dark</option></select></label>
           <Devices />
+          <Books readerId={library.readerId} />
           <Transfer refresh={refresh} readerId={library.readerId} />
           <a href="/wordnet-license">WordNet 3.1 licence</a>
           <button className="secondary sign-out" onClick={logout} disabled={signingOut || pendingCount > 0}>{signingOut ? 'Signing out…' : 'Sign out'}</button>
