@@ -51,5 +51,6 @@ export function lookup(word: string): LookupResult | undefined {
   if (typeof word !== 'string') return undefined
   const normalized = word.trim().toLocaleLowerCase('en-US')
   if (!normalized) return undefined
-  return entries[forms[normalized] ?? normalized]
+  const lemma = Object.hasOwn(forms, normalized) ? forms[normalized] : normalized
+  return Object.hasOwn(entries, lemma) ? entries[lemma] : undefined
 }
