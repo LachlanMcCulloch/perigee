@@ -247,33 +247,29 @@ summary:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outli
 #auth-error[data-system="true"] { background: var(--bg); color: var(--ink); border-color: var(--accent) }
 .auth-card button:disabled[aria-busy="false"] { cursor: not-allowed; opacity: .5 }
 
-.save-status button { flex: none; white-space: nowrap }
-.review-sync { display: none }
-@media (max-width: 760px) {
-  .review-main .save-status, .header:has(.review-sync) .brand span { display: none }
-  .header:has(.review-sync) { gap: 4px }
-  .review-sync { display: flex; align-items: center; font-size: 13px; background: var(--soft); border-radius: var(--radius); padding-inline: 4px }
-  .review-sync button { padding-inline: 5px; white-space: nowrap }
-  .review-sync > span { padding: 6px }
-  #sync-details { margin: 76px auto auto; max-width: calc(100% - 32px); padding: 14px; color: var(--ink); background: var(--sheet); border: 1px solid var(--line); border-radius: var(--radius); font-size: 15px }
+.sync-announcement { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+.sync-orbit { display: grid; place-items: center; padding: 0; color: var(--accent) }
+.sync-orbit[data-state=done] { color: #24704c }
+[data-theme=dark] .sync-orbit[data-state=done] { color: #95ddaf }
+#sync-details { margin: 76px 16px auto auto; width: min(300px, 100% - 32px); padding: 18px; color: var(--ink); background: var(--sheet); border: 1px solid var(--line); border-radius: var(--radius); font-size: 15px; box-shadow: 0 6px 24px #10242018 }
+#sync-details button { white-space: nowrap; margin-right: 12px }
+@media (min-width: 960px) {
+  #sync-details { margin: auto auto 88px 16px }
 }
 @media (max-width: 370px) {
-  .header:has(.review-sync) .account { gap: 0 }
-  .header:has(.review-sync) .brand { padding: 0; min-width: 44px }
-  .review-sync { font-size: 12px; padding: 0 }
+  .shell .account { gap: 0 }
+  .shell .brand { padding: 0 }
 }
-
-.retry-feedback:not(:empty) {
-  position: fixed;
-  z-index: 20;
-  top: calc(76px + env(safe-area-inset-top));
-  left: 50%;
-  transform: translateX(-50%);
-  pointer-events: none;
-  padding: 8px 14px;
-  background: var(--btn);
-  color: var(--on);
-  border-radius: var(--radius);
-  font-size: 14px;
-  white-space: nowrap;
+@media (prefers-reduced-motion: no-preference) {
+  .sync-orbit[data-state=busy] .satellite { transform-origin: center; animation: orbit-sync 1.3s linear infinite }
+  .sync-check { stroke-dasharray: 20; animation: draw-check .32s ease-out }
+  .sync-orbit[data-state=done] { animation: sync-away .35s 2.15s both }
+}
+@keyframes orbit-sync { to { transform: rotate(360deg) } }
+@keyframes draw-check { from { stroke-dashoffset: 20 } }
+@keyframes sync-away { to { opacity: 0 } }
+.sync-space { flex: none; width: 44px }
+@media (min-width: 761px) and (max-width: 959px) {
+  .shell .account { gap: 0 }
+  .shell .brand span { display: none }
 }

@@ -60,6 +60,7 @@ function App() {
   const outbox = useRef<Mutation[]>([])
   const retries=useRef(0)
   const retryTimer=useRef<number|undefined>(undefined)
+  const recovering = useRef(false)
   const flushing = useRef<Promise<boolean> | null>(null)
   const main = useRef<HTMLElement>(null)
 
@@ -156,10 +157,14 @@ function App() {
         await refresh()
       } while (outbox.current.length)
       retries.current=0
-      setFeedback(current => current === 'Retry failed' ? '' : current)
+      if (recovering.current) {
+        recovering.current = false
+        setFeedback(current => current === 'Retrying…' ? current : 'Changes synced')
+      }
       window.clearTimeout(retryTimer.current)
       return true
     } catch (error) {
+      recovering.current = true
       setSaveError(describe(error))
       if(navigator.onLine && (!(error instanceof ApiError) || error.status>=500 || error.status===429)){
         const wait=Math.min(60000,1000*2**Math.min(retries.current++,6))
@@ -191,13 +196,21 @@ function App() {
     }
     document.addEventListener('visibilitychange',resume)
     window.addEventListener('storage',onAccountChange)
-    window.addEventListener('online', resume)
+    function disconnected() { setOffline(true); setFeedback('') }
+    function reconnected() {
+      setOffline(false)
+      if (cache.current) void retrySave()
+      else resume()
+    }
+    window.addEventListener('offline', disconnected)
+    window.addEventListener('online', reconnected)
     window.addEventListener('beforeunload', beforeUnload)
     return () => {
       window.clearTimeout(retryTimer.current)
       document.removeEventListener('visibilitychange',resume)
       window.removeEventListener('storage',onAccountChange)
-      window.removeEventListener('online', resume)
+      window.removeEventListener('offline', disconnected)
+      window.removeEventListener('online', reconnected)
       window.removeEventListener('beforeunload', beforeUnload)
     }
   }, [])
@@ -207,13 +220,14 @@ function App() {
     saving.current = true
     try {
       const state = await cache.current.update(undefined,event)
+      setNotice(current => current.startsWith('Review was not saved.') ? '' : current)
       setLibrary(state.library)
       outbox.current = state.pending
       setPendingCount(state.pending.length)
       void flush()
       return true
     } catch {
-      setSaveError('Review was not saved. Check device storage and retry.')
+      setNotice('Review was not saved. Check device storage and retry.')
       return false
     } finally { saving.current = false }
   }
@@ -363,7 +377,7 @@ function App() {
     return () => window.clearTimeout(timer)
   }, [pending])
 
-  const showSaveStatus = !!saveError || (pending && showSaving)
+  const [offline, setOffline] = useState(!navigator.onLine)
   const [feedback, setFeedback] = useState('')
   const retrying = feedback === 'Retrying…'
   useEffect(() => {
@@ -375,16 +389,21 @@ function App() {
   async function retrySave() {
     if (retrying) return
     setFeedback('Retrying…')
-    const result = flushing.current ?? (pendingCount ? flush() : refresh().then(
-      () => { setSaveError(''); return true },
+    const queued = outbox.current.length > 0
+    const result = flushing.current ?? (queued ? flush() : refresh().then(
+      () => { recovering.current = false; setSaveError(''); return true },
       error => { setSaveError(describe(error)); return false }
     ))
     const [ok] = await Promise.all([result, new Promise(resolve => setTimeout(resolve, 400))])
-    setFeedback(ok ? (pendingCount ? 'Changes synced' : 'Library refreshed') : 'Retry failed')
+    setFeedback(ok ? (queued ? 'Changes synced' : 'Library refreshed') : 'Retry failed')
   }
 
+  const synced = feedback === 'Changes synced' || feedback === 'Library refreshed'
+  const status = retrying ? 'Syncing' : offline ? 'Offline' : saveError ? 'Sync issue'
+    : pending ? (showSaving ? 'Syncing' : '') : synced ? feedback : ''
+
   return <div className={library ? 'shell' : 'signed-out'}>
-    {library && <div className="retry-feedback" role="status">{feedback}</div>}
+    {library && <div className="sync-announcement" role="status">{status}</div>}
     <header className="header">
       {library ? <button className="brand" onClick={() => go('Today')} aria-label="Perigee Home"><Orbit className="brand-mark" /><span>Perigee</span></button> :
         <div className="brand"><Orbit className="brand-mark" />Perigee</div>}
@@ -394,16 +413,27 @@ function App() {
           {books.map((title, index) => <button key={title} className={page === 'Library' && book === title ? 'selected' : ''} onClick={() => filter(title)}><i data-spine={index % 3} />{title}</button>)}
         </div>}
       </>}
-      {session && showSaveStatus && <div className="review-sync">
-        {saveError ? <>
-          <button popoverTarget="sync-details" aria-label="Show save error">
-            {pendingCount ? 'Not synced' : 'Save issue'} ⓘ
-          </button>
-          <div popover="auto" id="sync-details">{saveError}</div>
-          <button className="link" disabled={retrying} onClick={retrySave}>Retry</button>
-        </> : <span role="status">Saving…</span>}
-      </div>}
       <div className="account">
+        {library && !status && <span className="sync-space" aria-hidden="true" />}
+        {library && status && <>
+          <button className="icon-button sync-orbit" data-state={status === 'Syncing' ? 'busy' : synced && !offline && !saveError ? 'done' : 'warning'}
+            popoverTarget="sync-details" aria-label={status + ' — sync details'}>
+            <svg width="28" height="28" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+              <circle cx="16" cy="16" r="11.5" opacity=".55" />
+              <g className="satellite"><circle cx="23" cy="7" r="2.5" fill="currentColor" stroke="none" /></g>
+              {status === 'Offline' ? <path d="M10 22 22 10"/> : status === 'Sync issue' ? <path d="M16 10v7m0 4v.5"/>
+                : status === 'Syncing' ? <circle cx="16" cy="16" r="4" fill="currentColor"/> : <path className="sync-check" d="m10 16 4 4 8-9"/>}
+            </svg>
+          </button>
+          <div popover="auto" id="sync-details">
+            <strong>{status === 'Offline' ? 'You’re offline' : status}</strong>
+            {offline && <p>Perigee will try again when you’re back online.</p>}
+            {!offline && saveError && <p>{saveError}</p>}
+            {pending && <p>{pendingCount} {pendingCount === 1 ? 'change' : 'changes'} waiting to sync</p>}
+            {(offline || saveError || retrying) && <button className="link" disabled={retrying} onClick={retrySave}>Try now</button>}
+            <span role="status">{!synced && feedback}</span>
+          </div>
+        </>}
         {library && <button className="avatar" aria-label="Account settings" onClick={() => go('Settings')}>P</button>}
         <button className="icon-button" onClick={() => setTheme(dark ? 'light' : 'dark')} aria-label={dark ? 'Use light theme' : 'Use dark theme'}><Icon name={dark ? 'sun' : 'moon'} /></button>
       </div>
@@ -412,10 +442,6 @@ function App() {
       {library === undefined && (loadError ? <div role="alert"><p>{loadError}</p><button className="secondary" onClick={load}>Try again</button></div> : <p role="status">Opening Perigee…</p>)}
       {library === null && <Auth />}
       {library && <>
-        {showSaveStatus && <div className="notice spread save-status">
-          <span role={saveError ? 'alert' : 'status'}>{saveError || `Saving ${pendingCount} ${pendingCount === 1 ? 'change' : 'changes'}…`}</span>
-          {saveError && <button className="link" disabled={retrying} onClick={retrySave}>Retry</button>}
-        </div>}
         {notice && <p className="notice" role="status">{notice}</p>}
         {session ? <Review entries={session.entries} step={session.attempts.length} previous={session.attempts.at(-1)?.payload.rating as Rating | undefined}
           leave={() => { setSession(undefined); requestAnimationFrame(() => main.current?.focus()) }}

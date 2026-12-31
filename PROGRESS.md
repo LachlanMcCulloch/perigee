@@ -89,3 +89,4 @@ Read AGENTS.md, ORCHESTRATOR.md, PROGRESS.md and HANDOVER.md. Resume from the ve
 - UAT sync flicker. Keep Retry mounted through failed pushes and delay Saving by 350 ms. npm run test:browser passed including a delayed failure and recovery.
 - UAT manual Retry feedback. Announce progress and outcome without shifting content, share active pushes and disable repeat taps. npm run test:browser passed including failure and recovery.
 - UAT setup key wording and local reader creation. Run python3 add-reader.py --dev with npm run dev, or omit --dev with run-local.sh. Chromium journey and temporary server reader creation and sign-in passed.
+- UAT orbital sync status. Header orbit with offline, reconnect, error and recovery states, reduced motion and Try now in the popover. npm run test:browser passed offline restart, reconnect, manual failure and recovery, and narrow mobile checks.
