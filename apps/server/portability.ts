@@ -1,3 +1,4 @@
+import { meaningPatch } from '@perigee/shared'
 import type { FastifyInstance } from 'fastify'
 import { capture, event, id, type Event } from '@perigee/shared'
 import { replay } from '@perigee/scheduling'
@@ -10,6 +11,7 @@ const meaningSchema = z.strictObject({
   id,
   entryId: id,
   definition: z.string().max(8192),
+  state: meaningPatch.optional(),
   partOfSpeech: z.string().max(256).nullable(),
 })
 const eventSchema = z.strictObject({
@@ -67,8 +69,11 @@ export function registerPortability(app: FastifyInstance) {
       v: 1,
       entries: db.prepare('SELECT id,lemma FROM entries WHERE reader_id=? ORDER BY id').all(readerId),
       meanings: db.prepare(`
-        SELECT id,entry_id AS entryId,definition,part_of_speech AS partOfSpeech
-        FROM meanings WHERE reader_id=? ORDER BY id`).all(readerId),
+        SELECT m.id,m.entry_id AS entryId,m.definition,m.part_of_speech AS partOfSpeech,
+          s.definition AS edited,s.tags,s.status
+        FROM meanings m LEFT JOIN meaning_state s ON s.reader_id=m.reader_id AND s.meaning_id=m.id
+        WHERE m.reader_id=? ORDER BY m.id`).all(readerId).map(({edited,tags,status,...row})=>
+          status ? {...row,state:{definition:edited,tags:JSON.parse(String(tags)),status}} : row),
       events: db.prepare(`
         SELECT entity_id AS meaningId,payload FROM events
         WHERE reader_id=? ORDER BY server_sequence`).all(readerId)
@@ -80,7 +85,8 @@ export function registerPortability(app: FastifyInstance) {
   app.get('/api/v1/exports/csv', async (request, reply) => {
     const { readerId } = app.principal(request)
     const rows = db.prepare(`
-      SELECT e.lemma,m.definition,m.part_of_speech AS partOfSpeech FROM meanings m
+      SELECT e.lemma,coalesce(s.definition,m.definition) AS definition,m.part_of_speech AS partOfSpeech FROM meanings m
+      LEFT JOIN meaning_state s ON s.reader_id=m.reader_id AND s.meaning_id=m.id
       JOIN entries e ON e.reader_id=m.reader_id AND e.id=m.entry_id
       WHERE m.reader_id=? ORDER BY e.lemma,m.definition,m.id`).all(readerId)
     const lines = ['lemma,definition,part_of_speech',
@@ -119,6 +125,11 @@ export function registerPortability(app: FastifyInstance) {
       for (const entry of backup.entries) insertEntry.run(readerId, entry.id, entry.lemma)
       for (const meaning of backup.meanings) {
         insertMeaning.run(readerId, meaning.id, meaning.entryId, meaning.definition, meaning.partOfSpeech)
+        if (meaning.state) {
+          const {definition,tags,status}=meaning.state
+          db.prepare('INSERT INTO meaning_state VALUES(?,?,1,?,?,?,?)')
+            .run(readerId,meaning.id,definition,JSON.stringify(tags),status,status==='trash'?Date.now():null)
+        }
       }
       const history = new Map<string, Event[]>()
       const receivedAt = new Date().toISOString()

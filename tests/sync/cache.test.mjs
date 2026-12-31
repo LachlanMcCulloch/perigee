@@ -22,3 +22,17 @@ test('atomic projection, restart, lost reply, owner isolation and logout',async(
   await cache.logout()
   await assert.rejects(new ReaderCache('a').update())
 })
+test('suspended offline meaning stays out of the queue after restart',async()=>{
+ const source={readerId:'c',timeZone:'UTC',items:[{id:'leaf',capture:items[0]}],events:[],goal:20}
+ const cache=new ReaderCache('c')
+ const edit={v:1,id:'edit',entityId:'leaf',baseRevision:0,patch:{status:'suspended',tags:['trees'],definition:'a leaf'}}
+ await cache.update(source,edit)
+ cache.close()
+ const reopened=new ReaderCache('c')
+ const {library,pending}=await reopened.update()
+ assert.equal(library.items[0].revision,1)
+ assert.deepEqual(library.batch,[])
+ assert.deepEqual(pending,[edit])
+ await reopened.acknowledge('edit','accepted')
+ await reopened.logout()
+})

@@ -1,39 +1,61 @@
 import { Dexie, type Table } from 'dexie'
 import { dailyQueue, replay } from '@perigee/scheduling'
-import { event, id, type Event, type Capture } from '@perigee/shared'
+import { edit, type Edit, type MeaningPatch, event, id, type Event, type Capture } from '@perigee/shared'
 
+export type Entry=MeaningPatch & {
+  id:string
+  entryId:string
+  revision:number
+  lemma:string
+  partOfSpeech:string|null
+  capture:Capture
+  dueAt:string|null
+  occurrences:Capture[]
+  senses:{definition:string,partOfSpeech:string,synonyms?:readonly string[]}[]
+}
+export type Mutation=Event|Edit
 export type Library = {
+  conflicts:Edit[]
   readerId:string
   timeZone:string
-  items:{id:string,lemma:string,definition:string,partOfSpeech:string|null,capture:Capture,dueAt:string|null}[]
+  items:Entry[]
   batch:string[]
   reviewed:number
   goal:number
   events:Event[]
 }
 
-function project(source:Library, pending:Event[], now:Date):Library {
+function project(source:Library, pending:Mutation[], now:Date):Library {
   const byId=new Map(source.events.map(e=>[e.id,e]))
   for(const item of pending) {
+    if ("patch" in item) continue
     const existing=byId.get(item.id)
     if(existing && JSON.stringify(event.parse(existing))!==JSON.stringify(event.parse(item))) throw Error('Event conflict')
     byId.set(item.id,item)
   }
   const events=[...byId.values()]
   const changed=new Set(pending.map(e=>e.entityId))
-  const items=source.items.map(item=>{
+  const items=source.items.map(saved=>{
+    let item={...saved,revision:saved.revision??0,status:saved.status??'active',tags:saved.tags??[],
+      occurrences:saved.occurrences??[saved.capture],senses:saved.senses??[]}
+    for(const action of pending) {
+      if('patch' in action && action.entityId===item.id && action.baseRevision===item.revision){
+        item={...item,...action.patch,revision:item.revision+1}
+      }
+    }
     if(!changed.has(item.id)) return item
     const card=replay(events.filter(e=>e.entityId===item.id))
     return {...item,dueAt:card?.due.toISOString()??null}
   })
   const candidates=items.map(item=>({meaningId:item.id,capturedAt:item.capture.capturedAt}))
-  return {...source,items,events,...dailyQueue({events,candidates,now,timeZone:source.timeZone,goal:source.goal})}
+  const eligibleMeaningIds=new Set(items.filter(i=>i.status==="active").map(i=>i.id))
+  return {...source,conflicts:source.conflicts??[],items,events,...dailyQueue({events,candidates,eligibleMeaningIds,now,timeZone:source.timeZone,goal:source.goal})}
 }
 
 export class ReaderCache extends Dexie {
   readonly readerId:string
   private declare library:Table<Library,string>
-  private declare pending:Table<Event,number>
+  private declare pending:Table<Mutation,number>
 
   constructor(readerId:string) {
     super('perigee-v1-'+id.parse(readerId))
@@ -41,12 +63,12 @@ export class ReaderCache extends Dexie {
     this.version(1).stores({library:'readerId',pending:'++,&id'})
   }
 
-  async update(source?:Library, mutation?:Event, now=new Date()) {
+  async update(source?:Library, mutation?:Mutation, now=new Date()) {
     return this.transaction('rw',this.library,this.pending,async()=>{
       const base=source ?? await this.library.get(this.readerId)
       if(!base || base.readerId!==this.readerId) throw Error('Reader unavailable')
       if(mutation) {
-        const item=event.parse(mutation)
+        const item='patch' in mutation ? edit.parse(mutation) : event.parse(mutation)
         if(!base.items.some(entry=>entry.id===item.entityId)) throw Error('Unknown meaning')
         await this.pending.add(item)
       }

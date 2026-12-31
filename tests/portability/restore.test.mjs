@@ -38,10 +38,13 @@ test('personal exports isolate readers and restore validated histories with repl
   }
   const events = await post('sync/push', { v: 1, items: [review, missed, undo] }, owner)
   assert.deepEqual(events.json().items.map(item => item.status), ['accepted', 'accepted', 'accepted'])
+  const patch={definition:capture.definition,tags:["fixture"],status:"known"}
+  await post("meanings/edit",{v:1,id:"edit",entityId,baseRevision:0,patch},owner)
   const source = await get('exports/json', owner)
   assert.equal(source.statusCode, 200)
   assert.match(source.headers['content-disposition'], /attachment/)
   const backup = source.json()
+  assert.deepEqual(backup.meanings[0].state,patch)
   const csv = await get('exports/csv', owner)
   assert.match(csv.headers['content-type'], /^text\/csv/)
   assert.ok(csv.body.includes(`"'=fixture","'+a ""quoted"" definition",""`))

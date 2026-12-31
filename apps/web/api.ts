@@ -2,24 +2,7 @@ import type { Capture, Event } from '../../packages/shared/index.ts'
 
 export type { Capture, Event }
 
-export interface Entry {
-  id: string
-  lemma: string
-  definition: string
-  partOfSpeech: string | null
-  capture: Capture
-  dueAt: string | null
-}
-
-export interface Library {
-  timeZone: string
-  readerId: string
-  items: Entry[]
-  batch: string[]
-  reviewed: number
-  goal: number
-  events: Event[]
-}
+export type {Library,Entry} from '../../packages/sync/index.ts'
 
 export class ApiError extends Error {
   status: number

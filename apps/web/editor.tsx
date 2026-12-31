@@ -66,7 +66,7 @@ export function MeaningEditor({ item, save }: { item: Entry; save: (patch: Patch
     <section className="prior-contexts" aria-label="Prior reading contexts">
       <h3>Prior contexts</h3>
       {item.occurrences.length ? item.occurrences.map((capture: Capture, index: number) => <article key={capture.id}>
-        {capture.context && <p>{capture.context.before}<strong>{item.lemma}</strong>{capture.context.after}</p>}
+        {capture.context && <p>{capture.context.before}<strong>{capture.word}</strong>{capture.context.after}</p>}
         {capture.book?.title && <cite>{capture.book.title}</cite>}
         <small>{new Date(capture.capturedAt).toLocaleDateString()}</small>
       </article>) : <p className="dim">No prior contexts recorded.</p>}

@@ -36,3 +36,15 @@ export const response = batch(acknowledgement)
 export type Capture = z.infer<typeof capture>
 export type Event = z.infer<typeof event>
 export type Reader = z.infer<typeof reader>
+
+export const meaningPatch=z.strictObject({
+  definition:text,
+  tags:z.array(z.string().trim().min(1).max(64)).max(64),
+  status:z.enum(['active','known','suspended','ignored','trash'])
+})
+export const edit=z.strictObject({
+  v,id,entityId:id,baseRevision:z.int().nonnegative(),patch:meaningPatch,
+  resolves:id.optional()
+})
+export type MeaningPatch=z.infer<typeof meaningPatch>
+export type Edit=z.infer<typeof edit>

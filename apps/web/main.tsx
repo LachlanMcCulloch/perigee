@@ -1,3 +1,6 @@
+import { MeaningEditor } from './editor'
+import type { Mutation } from '../../packages/sync/index.ts'
+import type { MeaningPatch } from '@perigee/shared'
 import { Transfer } from './transfer'
 import { Devices } from './devices'
 import { ReaderCache } from '../../packages/sync/index.ts'
@@ -37,6 +40,7 @@ function App() {
   const [theme, setTheme] = useState<Theme>(savedTheme)
   const [systemDark, setSystemDark] = useState(() => matchMedia('(prefers-color-scheme: dark)').matches)
   const [query, setQuery] = useState('')
+  const [stateFilter,setStateFilter]=useState('')
   const [book, setBook] = useState('')
   const [selected, setSelected] = useState('')
   const [mobileDetail, setMobileDetail] = useState(false)
@@ -47,7 +51,7 @@ function App() {
   const [signingOut, setSigningOut] = useState(false)
   const cache = useRef<ReaderCache | null>(null)
   const saving = useRef(false)
-  const outbox = useRef<Event[]>([])
+  const outbox = useRef<Mutation[]>([])
   const flushing = useRef(false)
   const main = useRef<HTMLElement>(null)
 
@@ -120,7 +124,10 @@ function App() {
           const db = cache.current
           const item = outbox.current[0]
           if (!db || db.readerId !== localStorage.getItem('perigee-reader')) throw Error('Account changed')
-          await write('sync/push', item, db.readerId)
+          if ('patch' in item) {
+            const result=await request<{status:string}>('meanings/edit',item,db.readerId)
+            if(result.status==='conflict') setNotice('Two versions saved. Choose a version in Library.')
+          } else await write('sync/push', item, db.readerId)
           await db.acknowledge(item.id,'accepted')
           outbox.current = outbox.current.filter(e=>e.id!==item.id)
           setPendingCount(outbox.current.length)
@@ -149,7 +156,7 @@ function App() {
     }
   }, [])
 
-  async function queue(event: Event) {
+  async function queue(event: Mutation) {
     if (!cache.current || saving.current) return false
     saving.current = true
     try {
@@ -244,9 +251,17 @@ function App() {
     }
   }
 
+  async function saveDetails(item:Entry,patch:MeaningPatch,resolves?:string){
+    const saved=await queue({v:1,id:crypto.randomUUID(),entityId:item.id,baseRevision:item.revision,patch,resolves})
+    if(!saved) throw new ApiError(400,'Could not save details. Check your tags and device storage.')
+    setNotice('Changes saved on this device.')
+  }
+
   const books = library ? [...new Set(library.items.flatMap(item => item.capture.book?.title ? [item.capture.book.title] : []))] : []
-  const filtered = library?.items.filter(item => (!book || item.capture.book?.title === book) &&
-    [item.lemma, item.capture.word, item.definition, item.capture.book?.title, item.capture.book?.author]
+  const filtered = library?.items.filter(item =>
+    (stateFilter ? item.status===stateFilter : item.status!=='trash') &&
+    (!book || item.occurrences.some(c=>c.book?.title===book)) &&
+    [item.lemma,item.definition,...item.tags,...item.occurrences.flatMap(c=>[c.word,c.book?.title,c.book?.author])]
       .some(value => value?.toLowerCase().includes(query.trim().toLowerCase()))) ?? []
   const detail = filtered.find(word => word.id === selected) ?? filtered[0]
 
@@ -276,7 +291,7 @@ function App() {
         {notice && <p className="notice" role="status">{notice}</p>}
         {session ? <Review entries={session.entries} step={session.attempts.length} previous={session.attempts.at(-1)?.payload.rating as Rating | undefined}
           leave={() => { setSession(undefined); requestAnimationFrame(() => main.current?.focus()) }}
-          rate={rate} undo={undo} practice={session.practice} next={nextBatch} today={session.initialReviewed + session.attempts.length} goal={library.goal}
+          rate={rate} undo={undo} practice={session.practice} next={nextBatch} today={library.reviewed} goal={library.goal}
           more={!session.practice && !pendingCount && library.batch.some(id => !session.entries.some(item => item.id === id))} />
         : page === 'Today' ? <Dashboard library={library} books={books} filter={filter}
           start={() => { start(library) }} browse={() => go('Library')} select={select} showActivity={() => go('Activity')} />
@@ -285,10 +300,20 @@ function App() {
           <div className={'splitview' + (mobileDetail && detail ? ' viewing-word' : '')}>
             <section className="word-list">
               <div className="filters"><label>Search words<input type="search" placeholder="Word, meaning or book" value={query} onChange={event => setQuery(event.target.value)} /></label>
+                <label>State<select value={stateFilter} onChange={event=>setStateFilter(event.target.value)}>
+                  <option value="">All except trash</option>
+                  {['active','known','suspended','ignored','trash'].map(s=><option key={s} value={s}>{s}</option>)}
+                </select></label>
                 <label>Source book<select value={book} onChange={event => setBook(event.target.value)}><option value="">All books</option>{books.map(title => <option key={title}>{title}</option>)}</select></label></div>
               {filtered.length ? <WordRows items={filtered} select={select} selected={detail?.id} /> : <p>{library.items.length ? 'No words match your search.' : 'Your library is empty.'}</p>}
             </section>
-            {detail && <div className="inspector"><button className="mobile-back link" onClick={() => { setMobileDetail(false); main.current?.focus() }}>‹　Library</button><WordDetails item={detail} practice={() => start(library, detail)} /></div>}
+            {detail && <div className="inspector"><button className="mobile-back link" onClick={() => { setMobileDetail(false); main.current?.focus() }}>‹　Library</button><WordDetails item={detail} practice={() => start(library, detail)} />
+              {library.conflicts.filter(e=>e.entityId===detail.id).map(e=><section className="notice" key={e.id}>
+                <h3>Another version</h3><p>{e.patch.definition}</p><p>{e.patch.status} · {e.patch.tags.join(', ')}</p>
+                <button className="secondary" onClick={()=>void saveDetails(detail,e.patch,e.id).catch(err=>setNotice(describe(err)))}>Use this version</button>
+                <button className="link" onClick={()=>void saveDetails(detail,{definition:detail.definition,status:detail.status,tags:detail.tags},e.id).catch(err=>setNotice(describe(err)))}>Keep current</button>
+              </section>)}
+              <details><summary>Edit meaning and tags</summary><MeaningEditor key={detail.id} item={detail} save={patch=>saveDetails(detail,patch)} /></details></div>}
           </div>
         </> : page === 'Activity' ? <section className="form-page"><span className="eyebrow">Review history</span><h1>Learning activity</h1><Heatmap library={library} annual /></section>
         : page === 'Capture' ? <CaptureForm saved={async () => { await refresh(); go('Library'); setBook(''); setQuery(''); setNotice('Word saved.') }} />
