@@ -1,3 +1,4 @@
+import rateLimit from '@fastify/rate-limit'
 import { randomUUID, timingSafeEqual } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import cookie from '@fastify/cookie'
@@ -50,6 +51,7 @@ export function createApp(options: AppOptions = {}): FastifyInstance {
   const bootstrapHash = options.bootstrapToken && Buffer.from(tokenHash(options.bootstrapToken))
   app.decorate('db', db)
   app.register(cookie)
+  app.register(rateLimit, { global:false, max:15, timeWindow:'1 minute' })
   app.addHook('onClose', async () => db.close())
   app.setErrorHandler((error, request, reply) => {
     const statusCode = error && typeof error === 'object' && 'statusCode' in error &&
@@ -110,7 +112,8 @@ export function createApp(options: AppOptions = {}): FastifyInstance {
     reply.setCookie(sessionCookie, session, { ...cookieOptions, maxAge: sessionLifetime })
   }
 
-  app.post('/api/v1/setup', async (request, reply) => {
+  app.after(() => {
+  app.post('/api/v1/setup', {config:{rateLimit:{max:15,timeWindow:'1 minute'}}}, async (request, reply) => {
     const { bootstrapToken, ...credentials } = parse(setupRequest, request.body)
     if (!bootstrapHash || !timingSafeEqual(bootstrapHash, Buffer.from(tokenHash(bootstrapToken)))) {
       throw new HttpError(403, 'invalid_bootstrap_token', 'A valid bootstrap token is required.')
@@ -120,7 +123,7 @@ export function createApp(options: AppOptions = {}): FastifyInstance {
     return reply.code(201).send({ readerId })
   })
 
-  app.post('/api/v1/sessions', async (request, reply) => {
+  app.post('/api/v1/sessions', {config:{rateLimit:{max:15,timeWindow:'1 minute'}}}, async (request, reply) => {
     const readerId = await authenticate(db, parse(loginInput, request.body))
     issueSession(reply, readerId)
     return reply.code(201).send({ readerId })
@@ -156,7 +159,7 @@ export function createApp(options: AppOptions = {}): FastifyInstance {
     return reply.code(201).send({ deviceId, grant, expiresAt: new Date(expiresAt).toISOString() })
   })
 
-  app.post('/api/v1/devices/exchange', async (request, reply) => {
+  app.post('/api/v1/devices/exchange', {config:{rateLimit:{max:15,timeWindow:'1 minute'}}}, async (request, reply) => {
     const { grant } = parse(z.strictObject({ grant: tokenInput }), request.body)
     const credential = token()
     const now = Date.now()
@@ -183,6 +186,7 @@ export function createApp(options: AppOptions = {}): FastifyInstance {
       db.prepare('DELETE FROM device_grants WHERE reader_id = ? AND device_id = ?').run(readerId, deviceId)
     })
     return reply.code(204).send()
+  })
   })
   if (options.oidc) {
     try {
