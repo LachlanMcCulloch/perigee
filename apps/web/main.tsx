@@ -60,7 +60,7 @@ function App() {
   const outbox = useRef<Mutation[]>([])
   const retries=useRef(0)
   const retryTimer=useRef<number|undefined>(undefined)
-  const flushing = useRef(false)
+  const flushing = useRef<Promise<boolean> | null>(null)
   const main = useRef<HTMLElement>(null)
 
   const dark = theme === 'dark' || (theme === 'system' && systemDark)
@@ -130,9 +130,14 @@ function App() {
     }
   }, [library])
 
-  async function flush() {
-    if (flushing.current || !outbox.current.length) return
-    flushing.current = true
+  function flush() {
+    if (flushing.current) return flushing.current
+    if (!outbox.current.length) return Promise.resolve(true)
+    flushing.current = pushChanges().finally(() => { flushing.current = null })
+    return flushing.current
+  }
+
+  async function pushChanges() {
     try {
       do {
         while (outbox.current.length) {
@@ -151,7 +156,9 @@ function App() {
         await refresh()
       } while (outbox.current.length)
       retries.current=0
+      setFeedback(current => current === 'Retry failed' ? '' : current)
       window.clearTimeout(retryTimer.current)
+      return true
     } catch (error) {
       setSaveError(describe(error))
       if(navigator.onLine && (!(error instanceof ApiError) || error.status>=500 || error.status===429)){
@@ -159,8 +166,7 @@ function App() {
         window.clearTimeout(retryTimer.current)
         retryTimer.current=window.setTimeout(()=>void flush(),wait*(1+Math.random()*.25))
       }
-    } finally {
-      flushing.current = false
+      return false
     }
   }
 
@@ -358,11 +364,27 @@ function App() {
   }, [pending])
 
   const showSaveStatus = !!saveError || (pending && showSaving)
-  const retrySave = () => pendingCount ? flush() : refresh().then(
-    () => setSaveError(''), error => setSaveError(describe(error))
-  )
+  const [feedback, setFeedback] = useState('')
+  const retrying = feedback === 'Retrying…'
+  useEffect(() => {
+    if (!feedback || retrying) return
+    const timer = window.setTimeout(() => setFeedback(''), 2500)
+    return () => window.clearTimeout(timer)
+  }, [feedback, retrying])
+
+  async function retrySave() {
+    if (retrying) return
+    setFeedback('Retrying…')
+    const result = flushing.current ?? (pendingCount ? flush() : refresh().then(
+      () => { setSaveError(''); return true },
+      error => { setSaveError(describe(error)); return false }
+    ))
+    const [ok] = await Promise.all([result, new Promise(resolve => setTimeout(resolve, 400))])
+    setFeedback(ok ? (pendingCount ? 'Changes synced' : 'Library refreshed') : 'Retry failed')
+  }
 
   return <div className={library ? 'shell' : 'signed-out'}>
+    {library && <div className="retry-feedback" role="status">{feedback}</div>}
     <header className="header">
       {library ? <button className="brand" onClick={() => go('Today')} aria-label="Perigee Home"><Orbit className="brand-mark" /><span>Perigee</span></button> :
         <div className="brand"><Orbit className="brand-mark" />Perigee</div>}
@@ -378,7 +400,7 @@ function App() {
             {pendingCount ? 'Not synced' : 'Save issue'} ⓘ
           </button>
           <div popover="auto" id="sync-details">{saveError}</div>
-          <button className="link" onClick={retrySave}>Retry</button>
+          <button className="link" disabled={retrying} onClick={retrySave}>Retry</button>
         </> : <span role="status">Saving…</span>}
       </div>}
       <div className="account">
@@ -392,7 +414,7 @@ function App() {
       {library && <>
         {showSaveStatus && <div className="notice spread save-status">
           <span role={saveError ? 'alert' : 'status'}>{saveError || `Saving ${pendingCount} ${pendingCount === 1 ? 'change' : 'changes'}…`}</span>
-          {saveError && <button className="link" onClick={retrySave}>Retry</button>}
+          {saveError && <button className="link" disabled={retrying} onClick={retrySave}>Retry</button>}
         </div>}
         {notice && <p className="notice" role="status">{notice}</p>}
         {session ? <Review entries={session.entries} step={session.attempts.length} previous={session.attempts.at(-1)?.payload.rating as Rating | undefined}
