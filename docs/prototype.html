@@ -91,20 +91,53 @@ input::placeholder{color:var(--muted);opacity:1}
  .review{min-height:calc(100svh - 100px)}
 }
 .prompt{padding:0 0 65px}
-.hint-guard{position:relative;z-index:2;justify-self:center;padding:12px}
-.context-toggle{display:flex;align-items:center;justify-content:center;gap:10px;min-height:50px;min-width:184px;padding:10px 18px;background:var(--soft);border:1px solid var(--muted);border-radius:var(--radius);font-size:15px;color:var(--ink)}
-.context-toggle:hover,.context-toggle[aria-expanded=true]{border-color:var(--accent);color:var(--accent)}
-.context-toggle:active{box-shadow:inset 0 0 0 1px currentColor}
+.prompt .art{top:35%;width:min(80%,270px)}
+.hint-guard{position:relative;z-index:2;padding:12px 0;margin-top:22px}
+.context-toggle{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;border-block:1px solid var(--line);padding:8px 12px;text-align:left}
+.context-toggle:hover,.context-toggle[aria-expanded=true]{background:var(--soft)}
+.context-toggle svg{flex:none;color:var(--accent)}
+.context-toggle[aria-expanded=true] .chev{transform:rotate(180deg)}
+.context-toggle span{flex:1}
+.context-toggle em{display:block;color:var(--muted);font:italic 15px Georgia;margin-top:2px}
+.prompt{grid-template-columns:100%}
+.prompt .term{margin-bottom:32px}
+.prompt .hint-guard{margin:28px auto 0;width:min(100%,310px);padding-inline:12px}
 .reveal{position:absolute;inset:0;z-index:1;display:flex;align-items:flex-end;justify-content:center;padding:0 0 24px;width:100%;color:var(--muted);font-size:14px;font-weight:500;touch-action:manipulation}
 .answer{flex:1;touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none}
 .review .actions button{padding-inline:6px}
 .actions .armed{outline:3px solid var(--accent);outline-offset:3px}
-@media(min-width:960px){
- .review:has(.prompt){min-height:0}
- .prompt{margin-top:20px;min-height:clamp(390px,56svh,550px);border:1px solid var(--line);background:color-mix(in srgb,var(--soft) 32%,var(--bg));border-radius:var(--radius);padding:42px 24px 94px}
- .prompt:has(.reveal:hover){border-color:var(--muted)}
- .reveal{padding-bottom:36px}
- .reveal span{border-bottom:1px solid var(--line);padding:4px 0}
+@media(min-width:761px){
+ body.focus main{max-width:720px;padding-bottom:36px}
+ .review.desk{min-height:0;margin-top:clamp(0px,calc(15svh - 103px),75px)}
+ .session-head{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;margin-bottom:19px}
+ .session-head button:first-child{justify-self:start}
+ .session-head button:last-child{justify-self:end}
+ .steps{display:flex;gap:6px;align-items:center}
+ .steps i{width:27px;height:4px;border-radius:5px;background:var(--line)}
+ .steps i.done{background:var(--btn)}.steps i.now{background:var(--accent)}
+ .steps .dim{margin-left:8px}
+ .sheet{position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;min-height:clamp(420px,55svh,530px);padding:38px 44px 22px;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--bg) 60%,white);box-shadow:0 8px 26px #10242008}
+ .dark .sheet{background:#191e36}
+ .sheet .art{width:226px;top:-57px;right:-45px;transform:rotate(15deg);opacity:.45}
+ .sheet .term{font:normal 66px/1.08 Georgia;letter-spacing:-2px;margin:25px 0 18px}
+ .sheet .context-toggle{border-bottom:0;padding:14px 0 0;min-height:62px}
+ .sheet .context-toggle:hover,.sheet .context-toggle[aria-expanded=true]{background:none;color:var(--accent)}
+ .sheet .context-toggle:hover span{text-decoration:underline;text-underline-offset:4px}
+ .sheet .hint-guard{margin-top:auto;padding:12px 0 2px}
+ .sheet .hint-guard:before{content:"";position:absolute;inset:0 -16px -12px;z-index:-1}
+ .sheet blockquote{padding:0 0 0 18px;border-left:2px solid var(--accent);background:none;border-radius:0;margin:20px 0 10px}
+ .sheet blockquote small{display:none}
+ .sheet .front{flex:1;cursor:pointer}
+ .sheet .front:after{position:absolute;inset:0;content:"";z-index:1}
+ .sheet .definition{font-size:24px;margin-bottom:20px;overflow-wrap:anywhere}
+ .sheet details{border:0;margin:0}
+ .sheet .dim{font:italic 21px Georgia}
+ .sheet .answer{display:flex;flex-direction:column}
+ .sheet .answer blockquote{margin:12px 0}
+ .sheet .answer .citation{margin-top:auto;color:var(--muted);font:italic 17px Georgia}
+ .desk .actions{margin-top:0;padding-top:18px}
+ .desk .actions button{min-height:58px;display:flex;justify-content:center;align-items:center;gap:14px;font-size:16px}
+ kbd{font:500 12px -apple-system,Arial;letter-spacing:.3px;padding:3px 7px;border-radius:4px;border:1px solid currentColor;opacity:.8}
 }
 </style>
 <header></header><main tabindex="-1"></main>
@@ -151,18 +184,46 @@ return key('Today　 /　 8 day streak')+`<h1>Good ${new Date().getHours()<12?'m
 <section class="desktop lower"><div><div class="flex">${key('From your books')}${btn('all','Browse library　›','link')}</div><div class="shelf">${shelf()}</div></div>
 <div><div class="flex">${key('Learning activity')}${btn('Activity','View activity　›','link')}</div>${heat().replace(key('Learning activity'),'')}</div></section>`}
 function meaning(i){
-const [w,pos,,,alt,,related]=words[i]
-return `<h1 class="term">${w}</h1>${key(pos)}<div class="definition">${esc(def(i))}</div>${context(i)}
-<details><summary>Synonyms${alt?' and other senses':''}</summary><p>${related}</p>${alt?words[i].slice(3,5).map((d,j)=>btn('sense'+j,((s.sense[i]||0)===j&&!s.edits[i]?'✓　':'')+d,'row')).join(''):''}</details>`}
+const [w,pos]=words[i]
+return `<h1 class="term">${w}</h1>${key(pos)}<div class="definition">${esc(def(i))}</div>${context(i)}${senseDetails(i)}`}
+function senseDetails(i){
+const [,,,,alt,,related]=words[i]
+return `<details><summary>Synonyms${alt?' and other senses':''}</summary><p>${related}</p>${alt?words[i].slice(3,5).map((d,j)=>btn('sense'+j,((s.sense[i]||0)===j&&!s.edits[i]?'✓　':'')+d,'row')).join(''):''}</details>`}
+const desktopReview=matchMedia('(min-width:761px)')
+function passage(w){
+ if(!w[5])return ''
+ return `<div class="hint-guard"><button class="context-toggle" data-a="hint" aria-expanded="${hint}">
+ <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20"/></svg>
+ <span>${hint?'Hide context':'Show context'}<em>${w[2]}</em></span>
+ <svg aria-hidden="true" class="chev" width="16" height="16" viewBox="0 0 16 16"><path d="M2 6L8 12L14 6" stroke="currentColor" stroke-width="1.6" fill="none"/></svg></button>${hint?context(index):''}</div>`
+}
+function deskStudy(w,n,limit){
+ const step=n-s.start
+ const progress=practice?key('Free practice'):`<div class="steps">${Array.from({length:limit},(_,i)=>`<i class="${i<step?'done':i===step?'now':''}"></i>`).join('')}<span class="dim">${step+1} of ${limit}</span></div>`
+ const head=key('Recall')+`<h1 class="term">${w[0]}</h1>`
+ const face=reveal?`<div class="answer">${head}${key(w[1])}<div class="definition">${esc(def(index))}</div>${context(index)}${senseDetails(index)}<div class="citation">${w[2]}</div></div>`:
+ `<div class="front" data-a="reveal">${head}<div class="dim">What does this word mean?</div></div>${passage(w)}`
+ return `<div class="review desk"><div class="session-head">${btn(practice?'detail':'Today',practice?'‹　Word':'‹　Today')}${progress}${!practice&&n?btn('undo','↶ Undo','link'):'<span></span>'}</div>
+ <div class="sheet">${orbit}${face}</div><div class="actions">${reveal?btn('again','Still learning <kbd>←</kbd>','secondary')+btn('good','Got it <kbd>→</kbd>','primary'):btn('reveal','Reveal meaning <kbd>Space</kbd>','primary')}</div></div>`
+}
+document.addEventListener('keydown',e=>{
+ if(!$('.desk')||e.altKey||e.metaKey||e.ctrlKey||e.shiftKey||e.target.closest('input,textarea,select,summary,button,[contenteditable]'))return
+ const action=reveal?({ArrowLeft:'again',ArrowRight:'good'})[e.key]:e.code==='Space'?'reveal':null
+ if(!action)return
+ e.preventDefault()
+ if(!e.repeat)document.querySelector('.actions [data-a="'+action+'"]').click()
+})
+desktopReview.addEventListener('change',()=>{if(page==='Review')render(false)})
 function study(){
 const n=s.events.length,limit=Math.min(5,8-s.start)
 if(!practice&&n-s.start>=limit)return `<div class="review"><div class="flex">${btn('Today','‹　Today')}${btn('undo','↶　Undo','link')}</div><div class="end">${orbit.replace('class="art"','')}${key(n===8?'Daily goal reached':'Batch complete')}<h1>${limit} words reviewed</h1><p>${s.events.slice(s.start).filter(Boolean).length} recalled on the first try · ${12+n} of 20 today</p></div><div class="actions">${btn('Today','Finish','secondary')}${n<8?btn('continue',`Next ${8-n} words →`,'primary'):''}</div></div>`
 if(!practice)index=n
 const w=words[index]
+if(desktopReview.matches)return deskStudy(w,n,limit)
 return `<div class="review"><div class="flex">${btn(practice?'detail':'Today',practice?'‹　Word':'‹　Today')}${key(practice?'Free practice':`${n-s.start+1} of ${limit}`)}${!practice&&n?btn('undo','↶ Undo','link'):'<span></span>'}</div>
 ${reveal?`<div class="answer">${meaning(index)}</div>
 <div class="actions">${btn('again','← Still learning','secondary')}${btn('good','Got it →','primary')}</div>`:
-`<div class="prompt">${orbit}<h1 class="term">${w[0]}</h1>${btn('reveal',matchMedia('(pointer: fine)').matches?'<span>Click to reveal</span>':'<span>Tap to reveal</span>','reveal')}${w[5]?`<div class="hint-guard"><button class="context-toggle" data-a="hint" aria-expanded="${hint}"><span aria-hidden="true">${hint?'−':'＋'}</span>${hint?'Hide context':'Show context'}</button></div>`:''}${hint?context(index):''}</div>`}
+`<div class="prompt">${orbit}<h1 class="term">${w[0]}</h1>${btn('reveal',matchMedia('(pointer: fine)').matches?'<span>Click to reveal</span>':'<span>Tap to reveal</span>','reveal')}${passage(w)}</div>`}
 </div>`}
 function detail(){
 return `<div class="flex">${btn('Library','‹　Library')}${btn('edit',editable?'Cancel':'Edit definition','link')}</div>`+(editable?`<h1>${words[index][0]}</h1><textarea aria-label="Definition" maxlength="900">${esc(def(index))}</textarea>${btn('save','Save definition','primary')}`:meaning(index)+key('Learning history')+`<div class="row">Source <b>${words[index][2]}</b></div><div class="row">Today <b>${index<s.events.length?s.events[index]?'Got it':'Still learning':'Due'}</b></div>${gap}${btn('practice','Practise this word','primary')}`)}
@@ -237,7 +298,7 @@ if(a.startsWith('shelf')||a==='all'){
 book=a==='all'?'':books[Number(a.slice(5))];query='';page='Library';editable=false
 }
 else if(a==='retry')s.sync='Online'
-else if(a==='hint'){hint=!hint;render(false);return}
+else if(a==='hint'){hint=!hint;render(false);main.focus({preventScroll:true});return}
 else if(a==='reveal')reveal=true
 else if(a==='continue'||a==='practice'){
 practice=a==='practice'

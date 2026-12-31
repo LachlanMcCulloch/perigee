@@ -19,4 +19,4 @@ From 960px, reserve 220px for persistent navigation, source-book filters and acc
 ## Review gestures
 A full-card native button reveals the meaning. The hint has an independent hit area. Only the answer body accepts horizontal swipes. Left means Still learning (FSRS Again), right means Got it (FSRS Good). Highlight the matching button at threshold and commit on release. Preserve vertical scrolling, pinch zoom, undo and keyboard access.
 
-Use a 184 × 50px minimum context button with a 12px non-revealing buffer. In sidebar layouts, bound the prompt inside a visible card. Use Click to reveal for fine pointers and Tap to reveal for touch.
+Use a separate disclosure row with a book icon, source title and chevron for context. Protect its edges from accidental reveals. On phones keep tap-to-reveal. Above 760px anchor the word in the same place on both faces, with a segmented progress indicator. Space or Reveal meaning opens the answer. Left and right arrows map to the two visible ratings. Let long content expand the card rather than clipping it.
