@@ -15,11 +15,11 @@ export function registerShell(app:FastifyInstance){
   for(const path of ['index.html','sw.js','app.webmanifest','icon.svg',...assets]){
     const content=readFileSync(new URL(path,root))
     const contentType=mime[path.split('.').at(-1)!]
-    for(const route of path==='index.html'?['/','/index.html']:['/'+path]){
+    for(const route of path==='index.html'?['/','/index.html','/sign-in']:['/'+path]){
       app.get(route,async(_,reply)=>reply.type(contentType)
         .header('X-Content-Type-Options','nosniff')
         .header('Referrer-Policy','no-referrer')
-        .header('Cache-Control',path.startsWith('assets/')?'public, max-age=31536000, immutable':'no-cache')
+        .header('Cache-Control',route==='/sign-in'?'no-store':path.startsWith('assets/')?'public, max-age=31536000, immutable':'no-cache')
         .send(content))
     }
   }
