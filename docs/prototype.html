@@ -107,7 +107,7 @@ input::placeholder{color:var(--muted);opacity:1}
 .prompt blockquote{margin:0;padding:12px 16px 18px;border-radius:0 0 var(--radius) var(--radius);overflow-wrap:anywhere}
 .prompt blockquote:before{content:"";display:block;height:1px;background:var(--line);margin:-12px 0 12px}
 .prompt blockquote small{display:none}
-.prompt:has(blockquote)>.art{display:none}
+.prompt:has(.context-toggle[aria-expanded=true])>.art{opacity:0}
 .reveal{position:absolute;inset:0;z-index:1;display:flex;align-items:flex-end;justify-content:center;padding:0 0 24px;width:100%;color:var(--muted);font-size:14px;font-weight:500;touch-action:manipulation}
 .answer{flex:1;touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none}
 .review .actions button{padding-inline:6px}
@@ -144,6 +144,17 @@ input::placeholder{color:var(--muted);opacity:1}
  .desk .actions{margin-top:0;padding-top:18px}
  .desk .actions button{min-height:58px;display:flex;justify-content:center;align-items:center;gap:14px;font-size:16px}
  kbd{font:500 12px -apple-system,Arial;letter-spacing:.3px;padding:3px 7px;border-radius:4px;border:1px solid currentColor;opacity:.8}
+}
+.passage-body{display:grid;grid-template-rows:0fr;opacity:0;visibility:hidden}
+.passage-body>div{overflow:hidden;min-height:0}
+.context-toggle[aria-expanded=true]+.passage-body{grid-template-rows:1fr;opacity:1;visibility:visible}
+.review{overflow-wrap:anywhere}
+body.focus{overflow-x:clip}
+.motion-layer{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:3}
+@media(prefers-reduced-motion:no-preference){
+ .passage-body{transition:grid-template-rows 220ms cubic-bezier(.2,.7,.3,1),opacity 160ms,visibility 220ms}
+ .chev,.prompt .art{transition:transform 200ms ease,opacity 160ms ease}
+ .context-toggle{transition:background-color 160ms ease}
 }
 </style>
 <header></header><main tabindex="-1"></main>
@@ -200,8 +211,8 @@ function passage(w){
  if(!w[5])return ''
  return `<div class="hint-guard"><button class="context-toggle" data-a="hint" aria-expanded="${hint}">
  <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20"/></svg>
- <span>${hint?'Hide context':'Show context'}<em>${w[2]}</em></span>
- <svg aria-hidden="true" class="chev" width="16" height="16" viewBox="0 0 16 16"><path d="M2 6L8 12L14 6" stroke="currentColor" stroke-width="1.6" fill="none"/></svg></button>${hint?context(index):''}</div>`
+ <span><span class="hint-label">${hint?'Hide context':'Show context'}</span><em>${w[2]}</em></span>
+ <svg aria-hidden="true" class="chev" width="16" height="16" viewBox="0 0 16 16"><path d="M2 6L8 12L14 6" stroke="currentColor" stroke-width="1.6" fill="none"/></svg></button><div class="passage-body"><div>${context(index)}</div></div></div>`
 }
 function deskStudy(w,n,limit){
  const step=n-s.start
@@ -246,7 +257,61 @@ index=Number(selected.dataset.a.slice(4))
 selected.classList.add('selected')
 $('.inspector').innerHTML=detail().replace(btn('Library','‹　Library'),key('Word details'))
 }
+const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+const easeOut='cubic-bezier(.2,.7,.3,1)'
+function motion(node,frames,duration,delay=0){
+ if(!node||reduced.matches)return
+ return node.animate(frames,{duration,delay,easing:easeOut,fill:'backwards'})
+}
+function activeCard(){
+ return main.querySelector('.sheet, .prompt, .answer, .end')
+}
+function beforeReviewAction(action){
+ if(reduced.matches||page!=='Review')return
+ if(action==='undo')return {direction:s.events.at(-1)?1:-1,undo:true}
+ if(action!=='again'&&action!=='good')return
+ const card=activeCard()
+ if(!card)return
+ return {card,rect:card.getBoundingClientRect(),direction:action==='good'?1:-1}
+}
+function animateReview(action,prior){
+ if(reduced.matches)return
+ const card=activeCard()
+ if(action==='reveal'){
+   // Preserve the desktop heading and animate only the new information.
+   const content=main.querySelectorAll('.desk .answer .term ~ *, .review:not(.desk) .answer, .review .actions')
+   for(const el of content)motion(el,[{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],180)
+   return
+ }
+ if(!prior)return
+ const {card:old,rect,direction,undo}=prior
+ const distance=direction*Math.min(240,(card||old).offsetWidth*.52)
+ if(undo){
+   motion(card,[{opacity:0,transform:'translateX('+direction*Math.min(64,card.clientWidth*.12)+'px)'},{opacity:1,transform:'none'}],200)
+   return
+ }
+ // State and controls update synchronously. Only the inert old face exits.
+ const layer=document.createElement('div')
+ layer.className='motion-layer'
+ layer.inert=true
+ const desk=old.classList.contains('sheet')
+ const wrap=document.createElement('div')
+ if(desk)wrap.className='desk'
+ Object.assign(old.style,{position:'absolute',top:rect.top+'px',left:rect.left+'px',width:rect.width+'px',height:rect.height+'px',margin:'0',transform:'none'})
+ wrap.append(old)
+ layer.append(wrap)
+ document.body.append(layer)
+ const exit=motion(old,[{opacity:1,transform:'none'},{opacity:0,transform:'translateX('+distance+'px)'}],200)
+ exit.onfinish=exit.oncancel=()=>layer.remove()
+ motion(card,[{opacity:0},{opacity:1}],150,50)
+}
+reduced.addEventListener('change',()=>{
+ document.querySelectorAll('.motion-layer').forEach(el=>el.remove())
+ main.getAnimations({subtree:true}).forEach(a=>a.cancel())
+ cancelSwipe()
+})
 function render(scroll=true){
+document.querySelectorAll('.motion-layer').forEach(el=>el.remove())
 try{localStorage.setItem('perigee-demo-v1',JSON.stringify(s))}catch{local=false}
 const dark=s.theme==='Eclipse'||s.theme==='System'&&media.matches
 document.documentElement.classList.toggle('dark',dark)
@@ -266,6 +331,11 @@ if(scroll){window.scrollTo(0,0);main.focus({preventScroll:true})}
 // Rate only a deliberate horizontal swipe on the current answer.
 let gesture=null
 function cancelSwipe(){
+  if(gesture?.surface){
+    const el=gesture.surface,from=el.style.transform
+    el.style.transform=''
+    if(from&&el.isConnected)motion(el,[{transform:from},{transform:'none'}],150)
+  }
   gesture=null
   $('.actions .armed')?.classList.remove('armed')
 }
@@ -280,19 +350,29 @@ document.addEventListener('pointerdown',e=>{
   cancelSwipe()
   const card=e.target.closest('.answer')
   if(!card || !e.isPrimary || e.button!==0 || e.target.closest('button,summary,a,input,select,textarea'))return
-  gesture={card,id:e.pointerId,x:e.clientX,y:e.clientY}
+  const surface=activeCard()
+  surface.getAnimations().forEach(a=>a.cancel())
+  gesture={card,surface,id:e.pointerId,x:e.clientX,y:e.clientY}
   if(card.hasPointerCapture(e.pointerId) || e.isTrusted)card.setPointerCapture(e.pointerId)
 })
 document.addEventListener('pointermove',e=>{
   if(!gesture)return
   const target=swipeTarget(e)
+  if(gesture&&!reduced.matches&&e.pointerId===gesture.id){
+    const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y
+    if(Math.abs(dx)>8&&Math.abs(dx)>Math.abs(dy)){
+      const travel=Math.sign(dx)*Math.min(Math.abs(dx)*.85,gesture.card.clientWidth*.6)
+      gesture.surface.style.transform='translateX('+travel+'px)'
+    }else gesture.surface.style.transform=''
+  }
   $('.actions .armed')?.classList.remove('armed')
   target?.classList.add('armed')
 })
 document.addEventListener('pointerup',e=>{
   const target=swipeTarget(e)
-  cancelSwipe()
-  target?.click()
+  if(!target){cancelSwipe();return}
+  gesture=null
+  target.click()
 })
 for(const type of ['pointercancel','lostpointercapture'])document.addEventListener(type,cancelSwipe)
 window.addEventListener('blur',cancelSwipe)
@@ -306,12 +386,20 @@ document.addEventListener('touchend',e=>{
 document.addEventListener('click',e=>{
 const a=e.target.closest('[data-a]')?.dataset.a
 if(!a)return
+const prior=beforeReviewAction(a)
 if(a==='theme'){s.theme=document.documentElement.classList.contains('dark')?'Equinox':'Eclipse';render(false);return}
 if(a.startsWith('shelf')||a==='all'){
 book=a==='all'?'':books[Number(a.slice(5))];query='';page='Library';editable=false
 }
 else if(a==='retry')s.sync='Online'
-else if(a==='hint'){hint=!hint;render(false);main.focus({preventScroll:true});return}
+else if(a==='hint'){
+ hint=!hint
+ const toggle=$('.context-toggle')
+ toggle.setAttribute('aria-expanded',String(hint))
+ toggle.querySelector('.hint-label').textContent=hint?'Hide context':'Show context'
+ main.focus({preventScroll:true})
+ return
+}
 else if(a==='reveal')reveal=true
 else if(a==='continue'||a==='practice'){
 practice=a==='practice'
@@ -332,6 +420,7 @@ else if(a==='clear'){book=query='';editable=false}
 else if(a==='reset'){s=initial();book=query='';page='Today'}
 else{page=a;editable=false}
 render()
+animateReview(a,prior)
 })
 document.addEventListener('input',e=>{if(e.target.type==='search'){query=e.target.value;editable=false;$('#results').innerHTML=rows();inspectWord()}})
 document.addEventListener('change',e=>{
