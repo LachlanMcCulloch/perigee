@@ -90,6 +90,12 @@ input::placeholder{color:var(--muted);opacity:1}
  #results{margin-top:12px}
  .review{min-height:calc(100svh - 100px)}
 }
+.prompt{padding:0 0 65px}
+.prompt .link{position:relative;z-index:2;justify-self:center;padding-inline:12px}
+.reveal{position:absolute;inset:0;z-index:1;display:flex;align-items:flex-end;justify-content:center;padding:0 0 24px;width:100%;color:var(--muted);font-size:14px;font-weight:500;touch-action:manipulation}
+.answer{flex:1;touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none}
+.review .actions button{padding-inline:6px}
+.actions .armed{outline:3px solid var(--accent);outline-offset:3px}
 </style>
 <header></header><main tabindex="-1"></main>
 <script>
@@ -144,10 +150,12 @@ if(!practice&&n-s.start>=limit)return `<div class="review"><div class="flex">${b
 if(!practice)index=n
 const w=words[index]
 return `<div class="review"><div class="flex">${btn(practice?'detail':'Today',practice?'‹　Word':'‹　Today')}${key(practice?'Free practice':`${n-s.start+1} of ${limit}`)}${!practice&&n?btn('undo','↶ Undo','link'):'<span></span>'}</div>
-${reveal?meaning(index):`<div class="prompt">${orbit}<h1 class="term">${w[0]}</h1>${w[5]?btn('hint',hint?'Hide context':'＋ Show context','link'):''}${hint?context(index):''}</div>`}
-<div class="actions">${reveal?btn('again','Again','secondary')+btn('good','Got it','primary'):btn('reveal','Reveal meaning','primary')}</div></div>`}
+${reveal?`<div class="answer">${meaning(index)}</div>
+<div class="actions">${btn('again','← Still learning','secondary')}${btn('good','Got it →','primary')}</div>`:
+`<div class="prompt">${orbit}<h1 class="term">${w[0]}</h1>${btn('reveal','Tap to reveal','reveal')}${w[5]?btn('hint',hint?'Hide context':'＋ Show context','link'):''}${hint?context(index):''}</div>`}
+</div>`}
 function detail(){
-return `<div class="flex">${btn('Library','‹　Library')}${btn('edit',editable?'Cancel':'Edit definition','link')}</div>`+(editable?`<h1>${words[index][0]}</h1><textarea aria-label="Definition" maxlength="900">${esc(def(index))}</textarea>${btn('save','Save definition','primary')}`:meaning(index)+key('Learning history')+`<div class="row">Source <b>${words[index][2]}</b></div><div class="row">Today <b>${index<s.events.length?s.events[index]?'Got it':'Again':'Due'}</b></div>${gap}${btn('practice','Practise this word','primary')}`)}
+return `<div class="flex">${btn('Library','‹　Library')}${btn('edit',editable?'Cancel':'Edit definition','link')}</div>`+(editable?`<h1>${words[index][0]}</h1><textarea aria-label="Definition" maxlength="900">${esc(def(index))}</textarea>${btn('save','Save definition','primary')}`:meaning(index)+key('Learning history')+`<div class="row">Source <b>${words[index][2]}</b></div><div class="row">Today <b>${index<s.events.length?s.events[index]?'Got it':'Still learning':'Due'}</b></div>${gap}${btn('practice','Practise this word','primary')}`)}
 function library(){
 const list=key('8 words')+`<h1>Library</h1><input type="search" aria-label="Search vocabulary" placeholder="Search words, definitions or books" value="${esc(query)}">${gap}<div class="flex">${select('Book',['All books',...new Set(words.map(w=>w[2]))],book||'All books')}${btn('clear','Clear filters','link')}</div><div id="results">${rows()}</div>`
 return wide.matches?'<div class="splitview"><div>'+list+'</div><aside class="inspector"></aside></div>':list
@@ -178,6 +186,39 @@ Settings:()=>key('Alex Morgan')+`<h1>Settings</h1><label class="row">Appearance 
 inspectWord()
 if(scroll){window.scrollTo(0,0);main.focus({preventScroll:true})}
 }
+// Rate only a deliberate horizontal swipe on the current answer.
+let gesture=null
+function cancelSwipe(){
+  gesture=null
+  $('.actions .armed')?.classList.remove('armed')
+}
+function swipeTarget(e){
+  if(!gesture || gesture.id!==e.pointerId || !gesture.card.isConnected)return
+  const dx=e.clientX-gesture.x, dy=e.clientY-gesture.y
+  if(Math.abs(dy)>18 && Math.abs(dy)>Math.abs(dx)){cancelSwipe();return}
+  if(Math.abs(dx)<Math.max(60,gesture.card.clientWidth*.18) || Math.abs(dx)<2*Math.abs(dy))return
+  return dx<0?$('.actions [data-a="again"]'):$('.actions [data-a="good"]')
+}
+document.addEventListener('pointerdown',e=>{
+  cancelSwipe()
+  const card=e.target.closest('.answer')
+  if(!card || !e.isPrimary || e.button!==0 || e.target.closest('button,summary,a,input,select,textarea'))return
+  gesture={card,id:e.pointerId,x:e.clientX,y:e.clientY}
+  if(card.hasPointerCapture(e.pointerId) || e.isTrusted)card.setPointerCapture(e.pointerId)
+})
+document.addEventListener('pointermove',e=>{
+  if(!gesture)return
+  const target=swipeTarget(e)
+  $('.actions .armed')?.classList.remove('armed')
+  target?.classList.add('armed')
+})
+document.addEventListener('pointerup',e=>{
+  const target=swipeTarget(e)
+  cancelSwipe()
+  target?.click()
+})
+for(const type of ['pointercancel','lostpointercapture'])document.addEventListener(type,cancelSwipe)
+window.addEventListener('blur',cancelSwipe)
 document.addEventListener('click',e=>{
 const a=e.target.closest('[data-a]')?.dataset.a
 if(!a)return

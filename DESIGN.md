@@ -15,3 +15,6 @@ Inset dropdown carets 14px from the right edge and reserve 42px for the indicato
 
 ## Responsive navigation
 From 960px, reserve 220px for persistent navigation, source-book filters and account controls. Pair the review goal with recent words, then show a bookshelf and activity history. Library search and the selected meaning share one screen. Preserve filters when returning from practice. Keep review text bounded. At 761–959px retain horizontal navigation. At 760px and below prioritise the review action, bottom navigation and single-screen word details.
+
+## Review gestures
+A full-card native button reveals the meaning. The hint has an independent hit area. Only the answer body accepts horizontal swipes. Left means Still learning (FSRS Again), right means Got it (FSRS Good). Highlight the matching button at threshold and commit on release. Preserve vertical scrolling, pinch zoom, undo and keyboard access.
