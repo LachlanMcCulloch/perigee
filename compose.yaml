@@ -1,0 +1,12 @@
+services:
+  perigee:
+    build: .
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      BOOTSTRAP_TOKEN: ${BOOTSTRAP_TOKEN:-}
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-}
+    volumes:
+      - perigee:/data
+volumes:
+  perigee:
