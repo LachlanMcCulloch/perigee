@@ -37,7 +37,7 @@ export async function write(path: 'captures' | 'sync/push', item: Capture | Even
 
 export function describe(error: unknown) {
   if (error instanceof ApiError) {
-    if (error.status === 401) return 'Sign in to continue.'
+    if (error.status === 401) return 'Your session is no longer valid. Reload the page and sign in again.'
     return error.message
   }
   return 'Could not reach Perigee. Check your connection and try again.'

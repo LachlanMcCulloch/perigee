@@ -12,12 +12,24 @@ self.addEventListener("push", event=>{
   event.waitUntil(self.registration.showNotification(title,{body,icon:"/icon.svg"}))
 })
 self.addEventListener("notificationclick",event=>{event.notification.close();event.waitUntil(clients.openWindow("/"))})
-self.addEventListener('install',event=>event.waitUntil(caches.open(version).then(cache=>cache.addAll(files))))
+self.addEventListener('install',event=>event.waitUntil(caches.open(version).then(cache=>cache.addAll(files)).then(()=>self.skipWaiting())))
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>
   Promise.all(keys.filter(key=>key.startsWith('perigee-shell-') && key!==version).map(key=>caches.delete(key))))))
 self.addEventListener('fetch',event=>{
   const url=new URL(event.request.url)
-  if(event.request.method==='GET' && url.origin===self.location.origin && files.includes(url.pathname))
+  if(event.request.method!=='GET' || url.origin!==self.location.origin) return
+  if(event.request.mode==='navigate' && (url.pathname==='/' || url.pathname==='/index.html')){
+    event.respondWith(fetch(event.request,{cache:'no-cache'}).then(async response=>{
+      if(response.status<500) return response
+      return (await caches.match('/',{cacheName:version})) || response
+    }).catch(async error=>{
+      const saved=await caches.match('/',{cacheName:version})
+      if(saved) return saved
+      throw error
+    }))
+    return
+  }
+  if(files.includes(url.pathname))
     event.respondWith(caches.open(version).then(cache=>cache.match(url.pathname)).then(hit=>hit || fetch(event.request)))
 })
 `)
