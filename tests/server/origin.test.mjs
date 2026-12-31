@@ -19,3 +19,17 @@ test('accept setup through a host-rewriting proxy only from the configured web o
   assert.match(result.headers['set-cookie'],/Secure/)
   assert.equal((await setup()).statusCode,409)
 })
+
+test('setup identifies invalid fields without echoing submitted values',async t=>{
+  const app=createApp({bootstrapToken:'fixture'})
+  t.after(()=>app.close())
+  const submit=patch=>app.inject({method:'POST',url:'/api/v1/setup',payload:{
+    username:'reader',password:'abcdefghijkl',bootstrapToken:'fixture',...patch}})
+  for(const [patch,reason] of [[{password:'abcdefghijk'},/12 to 256/],[{timezone:'bad-zone'},/time zone/],[{username:'bad name'},/letter or number/]]){
+    const res=await submit(patch)
+    assert.equal(res.statusCode,400)
+    assert.match(res.json().message,reason)
+    assert.ok(!res.body.includes(Object.values(patch)[0]))
+  }
+  assert.equal((await submit({})).statusCode,201)
+})

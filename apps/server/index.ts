@@ -127,7 +127,17 @@ export function createApp(options: AppOptions = {}): FastifyInstance {
 
   app.after(() => {
   app.post('/api/v1/setup', {config:{rateLimit:{max:15,timeWindow:'1 minute'}}}, async (request, reply) => {
-    const { bootstrapToken, ...credentials } = parse(setupRequest, request.body)
+    const result = setupRequest.safeParse(request.body)
+    if (!result.success) {
+      const field = result.error.issues[0]?.path[0]
+      const message = field === 'password' ? 'Use a password with 12 to 256 characters.'
+        : field === 'username' ? 'Use 1 to 128 letters or numbers, starting with a letter or number. You may also use . _ @ and -.'
+        : field === 'timezone' ? 'Check your device time zone and try again.'
+        : field === 'bootstrapToken' ? 'Enter the bootstrap token from your setup file.'
+        : 'Check the setup fields and try again.'
+      throw new HttpError(400, 'invalid_request', message)
+    }
+    const { bootstrapToken, ...credentials } = result.data
     if (!bootstrapHash || !timingSafeEqual(bootstrapHash, Buffer.from(tokenHash(bootstrapToken)))) {
       throw new HttpError(403, 'invalid_bootstrap_token', 'A valid bootstrap token is required.')
     }

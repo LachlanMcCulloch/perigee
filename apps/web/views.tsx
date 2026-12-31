@@ -16,12 +16,17 @@ export function Auth({ ready }: { ready: () => Promise<void> }) {
     event.preventDefault()
     const fields = new FormData(event.currentTarget)
     const credentials = { username: String(fields.get('username')).trim(), password: String(fields.get('password')) }
+    if (setup && (credentials.password.length < 12 || credentials.password.length > 256)) {
+      setError('Use a password with 12 to 256 characters.')
+      event.currentTarget.querySelector<HTMLInputElement>('[name=password]')?.focus()
+      return
+    }
     setBusy(true)
     setError('')
     try {
       await request(setup ? 'setup' : 'sessions', setup ? {
         ...credentials,
-        bootstrapToken: String(fields.get('bootstrapToken')),
+        bootstrapToken: String(fields.get('bootstrapToken')).trim(),
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       } : credentials)
       await ready()
@@ -38,7 +43,9 @@ export function Auth({ ready }: { ready: () => Promise<void> }) {
     <h1>{setup ? 'Set up Perigee' : 'Sign in to Perigee'}</h1>
     <form onSubmit={submit}>
       <label>Username<input autoComplete="username" name="username" required /></label>
-      <label>Password<input autoComplete={setup ? 'new-password' : 'current-password'} type="password" name="password" required /></label>
+      <label>Password<input autoComplete={setup ? 'new-password' : 'current-password'} type="password" name="password" required
+        aria-describedby={setup ? 'password-hint' : undefined} onChange={() => setError('')} />
+        {setup && <small id="password-hint">Use 12 to 256 characters.</small>}</label>
       {setup && <label>Bootstrap token<input autoComplete="off" type="password" name="bootstrapToken" required /></label>}
       {error && <p className="notice" role="alert">{error}</p>}
       <button className="primary" disabled={busy}>{busy ? 'Connecting…' : setup ? 'Create account' : 'Sign in'}</button>
