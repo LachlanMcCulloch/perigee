@@ -1,0 +1,7 @@
+<!doctype html><title>FSRS parity</title><body>Pending<script src="../node_modules/ts-fsrs/dist/index.umd.js"></script><script>
+const {fsrs,createEmptyCard,Rating}=FSRS
+const start=new Date('2026-01-01T00:00:00Z')
+const scheduler=fsrs({enable_fuzz:false})
+const card=[Rating.Again,Rating.Good].reduce((card,rating,i)=>scheduler.next(card,new Date(+start+i*60000),rating).card,createEmptyCard(start))
+document.body.textContent=JSON.stringify(card)
+</script>

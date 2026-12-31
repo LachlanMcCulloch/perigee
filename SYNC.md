@@ -1,0 +1,9 @@
+# Reconciliation contract
+1. Persist a mutation and its local projection atomically in the reader's Dexie store or Kindle queue before reporting success. Retain stable IDs across retries. Kindle never writes back to Vocabulary Builder.
+2. Push bounded batches on reconnect, foreground and manual request. Back off with jitter on transient failure. Pause for reauthentication on revocation. Keep rejected items visible. Retry lost responses with unchanged IDs.
+3. In one server transaction validate principal and scope, deduplicate by owner and event ID, append, update projection and assign a monotonic cursor. Same ID with changed content is a conflict. Acknowledge each item. Never discard unacknowledged items.
+4. Pull changes after the committed cursor, advancing only after durable local application. On expired cursor rebuild from snapshot and overlay pending local changes. Avoid resurrection using deletion markers, even after trash expiry.
+5. Replay legitimate reviews by effective UTC time with event ID as stable tie-breaker. Flag implausible clock skew for reconciliation. Pin FSRS version, parameters and timezone, disable fuzz. Undo references an event and triggers replay. Free practice is activity only. Concurrent edits retain both versions for reader resolution.
+6. Cache app shell separately from private records. Namespace stores by account, block cross-account use and remove local data on logout after resolving pending work. Hold service worker activation until safe. Never rely solely on background execution.
+
+Test lost acknowledgement, duplicate delivery, independent simultaneous reviews, concurrent edits, undo after sync, deletion during offline edit, cursor expiry, storage exhaustion, clock drift and interrupted upgrades. Verify recovery after browser termination and device restart.

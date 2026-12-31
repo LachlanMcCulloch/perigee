@@ -1,0 +1,22 @@
+# Product requirements for v1
+A reader should finish a chapter offline, reconnect, then practise five words on a phone without managing decks, importing files or choosing intervals. A second reader on the same server has a separate library, devices and learning history.
+
+## First run and ownership
+Protect first administrator setup with a one-time bootstrap secret. Close registration after setup. Administrators create accounts or invitations. Offer local login, OIDC and persistent sessions. Readers manage revocable devices and can have several. Administrators see storage, accounts, device health and operational diagnostics. No administrator route may browse personal content. Explain that operators with database or backup access can read it. Never send private text to analytics or crash reporting.
+
+## Capture
+Download a conventional plugin from Settings, connect a device, test connectivity and offer a one-time historical import. Perigee owns ongoing vocabulary. Never write to Vocabulary Builder. Preserve a consistent original snapshot on the server, including old progress for reference. Start FSRS fresh. Capture automatically by default or via an explicit dictionary button. Queue offline, retry on connection, show last success, count, pending errors and Sync Now. Support manual entry, paste, bulk import and authenticated capture API.
+Preserve spelling, source, book, timestamp, device, context and definition when available. Group inflections automatically with reversible splits and merges. Keep every occurrence. Group by lemma, learn by meaning. Prefer the captured definition, otherwise use the first local dictionary sense. Allow selecting, editing and adding meanings without disrupting historical reviews. Bundle licensed English data with notices, support additional local sources. No AI dependency.
+
+## Daily learning
+Dashboard order is review action, daily progress, streak, discoveries with books, learning totals and activity heatmap. Keep detailed analytics separate. Defaults per reader are 20 unique scheduled cards and batches of five. Serve due reviews first. Introduce at most five new cards daily, three recent and two historical, filling shortages from the other pool. End a batch with a summary and continue option. Allow going past goal. Finish early when the available queue is exhausted.
+Show the word alone. Offer a hint only when context exists. Tap to reveal part of speech, chosen definition and reading context. Expand for pronunciation, synonyms and alternatives where available. Only Again and Got it are primary actions. Provide undo and a secondary management menu. Map to FSRS Again and Good. Revisit missed cards when due. Repeats never inflate goal or first-attempt recall.
+Track current and longest streak, weekly days, 30-day consistency, annual heatmap and lifetime active days in reader time. One review or free practice counts for a streak. No freezes. Free practice records activity without changing retention, FSRS or daily progress. Both modes accept collection filters.
+
+## Library
+Search by form, lemma and meaning. Filter by book, author, date, device, source, learning state and tags. Save dynamic filters. New, learning and reviewing describe scheduling. Known and suspended stop reviews. Ignored also suppresses future automatic capture. Trash retains recoverable entries for 30 days. Mastered is a calculated milestone and never disables review. Keep tombstones after content purge. BookOrbit optionally supplies accessible covers and metadata, book statistics and verified deep links. Preserve local context through outages.
+
+## Operations
+Installable offline PWA with the full personal library, definitions, activity and queue. Support light, dark and system themes. Warn before discarding unsent data at logout, then clear local reader state. Never force a refresh over pending events.
+Opt-in Web Push, ntfy and SMTP with per-reader quiet hours, timezone and delivery time. Once enabled default to outstanding reviews and administrator backup failures. Offer missed goal, streak risk, weekly digest and sync errors separately.
+Schedule consistent backups with retention and administrator restore. Support versioned personal JSON export and restore including full learning history, and CSV vocabulary export. Administrator controls server upgrades. Back up before migrations. Offer optional release checks, compatible plugin downloads and user-initiated plugin updates. No mandatory internet checks.

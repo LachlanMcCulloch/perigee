@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.env*
+!.env.example
+*.sqlite*
+*.db*
+*.pem
+data/
+backups/
+.DS_Store
