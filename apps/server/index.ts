@@ -5,6 +5,7 @@ import fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest }
 import { device, id } from '@perigee/shared'
 import { z } from 'zod'
 import { openDatabase, transaction } from './database.ts'
+import { registerOidc, type OidcOptions } from './oidc.ts'
 import { authenticate, createLocalReader, HttpError, loginInput, setupInput, token, tokenHash, tokenInput } from './identity.ts'
 
 const sessionCookie = 'perigee_session'
@@ -24,6 +25,7 @@ export type AppOptions = {
   databasePath?: string
   secureCookies?: boolean
   bootstrapToken?: string
+  oidc?: OidcOptions
 }
 
 declare module 'fastify' {
@@ -101,12 +103,11 @@ export function createApp(options: AppOptions = {}): FastifyInstance {
     return principal
   })
 
-  function startSession(reply: FastifyReply, readerId: string) {
+  function issueSession(reply: FastifyReply, readerId: string) {
     const session = token()
     db.prepare('INSERT INTO sessions (reader_id, id, token_hash, expires_at) VALUES (?, ?, ?, ?)')
       .run(readerId, randomUUID(), tokenHash(session), Date.now() + sessionLifetime * 1000)
-    return reply.setCookie(sessionCookie, session, { ...cookieOptions, maxAge: sessionLifetime })
-      .code(201).send({ readerId })
+    reply.setCookie(sessionCookie, session, { ...cookieOptions, maxAge: sessionLifetime })
   }
 
   app.post('/api/v1/setup', async (request, reply) => {
@@ -115,12 +116,14 @@ export function createApp(options: AppOptions = {}): FastifyInstance {
       throw new HttpError(403, 'invalid_bootstrap_token', 'A valid bootstrap token is required.')
     }
     const readerId = await createLocalReader(db, credentials, 'admin')
-    return startSession(reply, readerId)
+    issueSession(reply, readerId)
+    return reply.code(201).send({ readerId })
   })
 
   app.post('/api/v1/sessions', async (request, reply) => {
     const readerId = await authenticate(db, parse(loginInput, request.body))
-    return startSession(reply, readerId)
+    issueSession(reply, readerId)
+    return reply.code(201).send({ readerId })
   })
 
   app.post('/api/v1/logout', async (request, reply) => {
@@ -181,5 +184,13 @@ export function createApp(options: AppOptions = {}): FastifyInstance {
     })
     return reply.code(204).send()
   })
+  if (options.oidc) {
+    try {
+      registerOidc(app, options.oidc, secure, issueSession)
+    } catch (error) {
+      db.close()
+      throw error
+    }
+  }
   return app
 }
