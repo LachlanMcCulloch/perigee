@@ -21,3 +21,4 @@ Only mobile uses a full-card reveal target. In the desktop layout the card surfa
 
 Use a separate disclosure row with a book icon, source title and chevron for context. Protect its edges from accidental reveals. On phones keep tap-to-reveal. Above 760px anchor the word in the same place on both faces, with a segmented progress indicator. Space or Reveal meaning opens the answer. Left and right arrows map to the two visible ratings. Let long content expand the card rather than clipping it.
 On mobile, align the context row and expanded passage with the review column. Left-align the text and display the source once.
+Desktop cards size to their contents. Leave 32px between the recall question and the context divider. Keep the word anchored as content expands.
