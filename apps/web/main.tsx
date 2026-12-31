@@ -1,3 +1,4 @@
+import { Notifications } from './notifications'
 import { Books } from './books'
 import { MeaningEditor } from './editor'
 import type { Mutation } from '../../packages/sync/index.ts'
@@ -250,7 +251,16 @@ function App() {
     setNotice('')
     try {
       if (saving.current || flushing.current || pendingCount) throw Error('Pending reviews')
-      await request('logout', {})
+      const registration=await navigator.serviceWorker?.getRegistration()
+      const subscription=await registration?.pushManager?.getSubscription()
+      if(subscription && library){
+        const response=await fetch('/api/v1/push-devices',{method:'DELETE',
+          headers:{'Content-Type':'application/json','X-Perigee-Reader':library.readerId},
+          body:JSON.stringify({endpoint:subscription.endpoint})})
+        if(!response.ok) throw new ApiError(response.status,'Could not disconnect notifications.')
+        await subscription.unsubscribe()
+      }
+      await request('logout', {},library?.readerId)
       localStorage.removeItem('perigee-reader')
       await cache.current?.logout()
       cache.current = null
@@ -341,10 +351,11 @@ function App() {
             v:1,id:crypto.randomUUID(),type:'undo',entityId:latest.entityId,baseRevision:0,
             occurredAt:new Date().toISOString(),payload:{eventId:latest.id}
           })}>Undo last rating for {latestWord.lemma}</button>}</section>
-        : page === 'Capture' ? <CaptureForm saved={async () => { await refresh(); go('Library'); setBook(''); setQuery(''); setNotice('Word saved.') }} />
+        : page === 'Capture' ? <CaptureForm readerId={library.readerId} saved={async () => { await refresh(); go('Library'); setBook(''); setQuery(''); setNotice('Word saved.') }} />
         : <section className="form-page"><h1>Settings</h1>
           <label>Appearance<select value={theme} onChange={event => setTheme(event.target.value as Theme)}><option value="system">Follow system</option><option value="light">Equinox · Light</option><option value="dark">Eclipse · Dark</option></select></label>
           <Devices />
+          <Notifications readerId={library.readerId} />
           <Books readerId={library.readerId} />
           <Transfer refresh={refresh} readerId={library.readerId} />
           <a href="/wordnet-license">WordNet 3.1 licence</a>

@@ -1,3 +1,4 @@
+import { BulkCapture } from './bulk'
 import { activity } from '../../packages/scheduling/activity.ts'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
@@ -48,7 +49,7 @@ export function Auth({ ready }: { ready: () => Promise<void> }) {
   </section>
 }
 
-export function CaptureForm({ saved }: { saved: () => Promise<void> }) {
+export function CaptureForm({ saved,readerId }: { readerId:string; saved: () => Promise<void> }) {
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
   const [pending, setPending] = useState<Capture>()
@@ -78,7 +79,7 @@ export function CaptureForm({ saved }: { saved: () => Promise<void> }) {
     setPending(item)
     try {
       if (!accepted) {
-        await write('captures', item)
+        await write('captures', item,readerId)
         setAccepted(true)
       }
       await saved()
@@ -94,6 +95,7 @@ export function CaptureForm({ saved }: { saved: () => Promise<void> }) {
 
   return <section className="form-page">
     <span className="eyebrow">Library</span><h1>Add a word</h1>
+    <BulkCapture readerId={readerId} saved={saved} />
     <form onSubmit={submit}>
       <label>Word<input name="word" maxLength={256} required readOnly={!!pending} /></label>
       <label>Definition <small>optional</small><textarea name="definition" rows={3} maxLength={8192} readOnly={!!pending} /></label>
