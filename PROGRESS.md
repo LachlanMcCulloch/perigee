@@ -38,3 +38,4 @@ Read AGENTS.md, ORCHESTRATOR.md and PROGRESS.md. Implement Perigee from the firs
 - 4B plugin 9ec5f9d passed Fengari exchange, credentials, TLS options and pending-owner checks. Physical trust store, hostname verification, reconnect and menu behaviour remain hardware gates.
 - 8 backup (identity) d733c95 passed both tests/operations cases. SQLite online WAL backup, independent restore with schedule equality, refused overwrite and invalid DB. Automated rotation pending.
 - 8 portability (scheduler, integrated by coordinator) tests/portability/restore.test.mjs passed. Preview, empty library restore and schedule replay, formula-safe CSV. Excludes raw snapshot files, credentials, device links and regroup undo metadata.
+- 2 production dictionary (coordinator) pinned wordnet-db 3.1.14, preserved embedded WordNet 3.1 terms, real offset lookups and journey tests passed. Morphology is heuristic. Browser test passed with local corpus.

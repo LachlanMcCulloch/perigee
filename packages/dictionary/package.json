@@ -1,1 +1,1 @@
-{"name":"@perigee/dictionary","private":true,"type":"module","exports":"./index.ts","scripts":{"build":"tsc -p ."}}
+{"name":"@perigee/dictionary","private":true,"type":"module","exports":"./index.ts","scripts":{"build":"tsc -p ."},"dependencies":{"wordnet-db":"3.1.14"}}

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { registerPortability } from './portability.ts'
 import { registerChanges } from './changes.ts'
 import { registerPlugin } from './plugin.ts'
@@ -22,6 +23,7 @@ registerGrouping(app)
 registerChanges(app)
 registerPortability(app)
 registerPlugin(app,process.env.PUBLIC_ORIGIN)
+app.get('/wordnet-license',async (_,reply)=>reply.type('text/plain').send(readFileSync(new URL('../../packages/dictionary/WORDNET-LICENSE.txt',import.meta.url))))
 app.get("/health", async () => ({ok:true}))
 await app.register(serve,{root:fileURLToPath(new URL('../web/dist/',import.meta.url))})
 await app.listen({host:process.env.HOST ?? '127.0.0.1',port:Number(process.env.PORT ?? 3000)})

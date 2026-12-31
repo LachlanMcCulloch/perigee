@@ -68,14 +68,17 @@ export function createApp(options: AppOptions = {}): FastifyInstance {
   app.addHook('onRequest', async (request, reply) => {
     if (!request.url.startsWith('/api/v1/')) return
     reply.header('Cache-Control', 'no-store')
-    const expected=request.headers['x-perigee-reader']
-    if (expected !== undefined && expected !== app.principal(request).readerId) {
-      throw new HttpError(403, 'account_changed', 'Account changed. Reload before continuing.')
-    }
     if (['GET', 'HEAD', 'OPTIONS'].includes(request.method)) return
     const { origin, 'sec-fetch-site': fetchSite } = request.headers
     if (fetchSite === 'cross-site' || (origin && origin !== `${secure ? 'https' : request.protocol}://${request.host}`)) {
       throw new HttpError(403, 'cross_origin_request', 'This request must come from the same origin.')
+    }
+  })
+
+  app.addHook('preHandler', async request => {
+    const expected=request.headers['x-perigee-reader']
+    if (expected !== undefined && expected !== app.principal(request).readerId) {
+      throw new HttpError(403, 'account_changed', 'Account changed. Reload before continuing.')
     }
   })
 
