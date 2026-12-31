@@ -1,0 +1,257 @@
+import { createRoot } from 'react-dom/client'
+import { useEffect, useRef, useState } from 'react'
+import { ApiError, describe, request, write } from './api'
+import type { Entry, Event, Library } from './api'
+import { Review } from './review'
+import type { Rating } from './review'
+import { Auth, CaptureForm, Dashboard, Heatmap, WordDetails, WordRows } from './views'
+import { Icon, Orbit } from './visuals'
+import './styles.css'
+
+const pages = ['Today', 'Library', 'Activity', 'Capture', 'Settings'] as const
+type Page = typeof pages[number]
+type Theme = 'system' | 'light' | 'dark'
+type ReviewEvent = Extract<Event, { type: 'review' }>
+type Session = { entries: Entry[]; attempts: ReviewEvent[]; practice: boolean; initialReviewed: number }
+
+const icons = { Today: 'today', Library: 'library', Activity: 'activity', Capture: 'capture', Settings: 'settings' } as const
+
+function savedTheme(): Theme {
+  try {
+    const value = localStorage.getItem('perigee-theme')
+    if (value === 'light' || value === 'dark') return value
+  } catch { /* storage may be disabled */ }
+  return 'system'
+}
+
+function App() {
+  const [library, setLibrary] = useState<Library | null>()
+  const [loadError, setLoadError] = useState('')
+  const [page, setPage] = useState<Page>('Today')
+  const [theme, setTheme] = useState<Theme>(savedTheme)
+  const [systemDark, setSystemDark] = useState(() => matchMedia('(prefers-color-scheme: dark)').matches)
+  const [query, setQuery] = useState('')
+  const [book, setBook] = useState('')
+  const [selected, setSelected] = useState('')
+  const [mobileDetail, setMobileDetail] = useState(false)
+  const [session, setSession] = useState<Session>()
+  const [pendingCount, setPendingCount] = useState(0)
+  const [saveError, setSaveError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [signingOut, setSigningOut] = useState(false)
+  const outbox = useRef<Event[]>([])
+  const flushing = useRef(false)
+  const main = useRef<HTMLElement>(null)
+
+  const dark = theme === 'dark' || (theme === 'system' && systemDark)
+
+  useEffect(() => {
+    const query = matchMedia('(prefers-color-scheme: dark)')
+    const change = () => setSystemDark(query.matches)
+    query.addEventListener('change', change)
+    return () => query.removeEventListener('change', change)
+  }, [])
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+    try { localStorage.setItem('perigee-theme', theme) } catch { /* storage may be disabled */ }
+  }, [theme, dark])
+
+  useEffect(() => {
+    document.body.classList.toggle('reviewing', !!session)
+  }, [!!session])
+
+  async function refresh() {
+    const next = await request<Library>('entries')
+    setLibrary(next)
+    setLoadError('')
+    return next
+  }
+
+  async function load() {
+    try {
+      await refresh()
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) setLibrary(null)
+      else setLoadError(describe(error))
+    }
+  }
+
+  useEffect(() => { void load() }, [])
+
+  async function flush() {
+    if (flushing.current || !outbox.current.length) return
+    flushing.current = true
+    setSaveError('')
+    try {
+      do {
+        while (outbox.current.length) {
+          await write('sync/push', outbox.current[0])
+          outbox.current.shift()
+          setPendingCount(outbox.current.length)
+        }
+        await refresh()
+      } while (outbox.current.length)
+    } catch (error) {
+      setSaveError(describe(error))
+    } finally {
+      flushing.current = false
+    }
+  }
+
+  useEffect(() => {
+    function beforeUnload(event: BeforeUnloadEvent) {
+      if (outbox.current.length) {
+        event.preventDefault()
+        event.returnValue = ''
+      }
+    }
+    window.addEventListener('online', flush)
+    window.addEventListener('beforeunload', beforeUnload)
+    return () => {
+      window.removeEventListener('online', flush)
+      window.removeEventListener('beforeunload', beforeUnload)
+    }
+  }, [])
+
+  function queue(event: Event) {
+    outbox.current.push(event)
+    setPendingCount(outbox.current.length)
+    void flush()
+  }
+
+  function go(next: Page) {
+    setSession(undefined)
+    setPage(next)
+    setNotice('')
+    if (next === 'Library') setMobileDetail(false)
+    requestAnimationFrame(() => main.current?.focus())
+  }
+
+  function select(id: string) {
+    go('Library')
+    setSelected(id)
+    setMobileDetail(true)
+  }
+
+  function filter(title: string) {
+    go('Library')
+    setBook(title)
+    setSelected('')
+  }
+
+  function start(snapshot: Library, practiceEntry?: Entry) {
+    const entries = practiceEntry ? [practiceEntry] : snapshot.batch.flatMap(id => {
+      const entry = snapshot.items.find(item => item.id === id)
+      return entry ? [entry] : []
+    })
+    if (!entries.length) return
+    setSession({ entries, attempts: [], practice: !!practiceEntry, initialReviewed: snapshot.reviewed })
+    requestAnimationFrame(() => main.current?.focus())
+  }
+
+  function rate(rating: Rating) {
+    if (!session) return
+    const entry = session.entries[session.attempts.length]
+    if (!entry) return
+    const event: ReviewEvent = {
+      v: 1, id: crypto.randomUUID(), type: 'review', entityId: entry.id, occurredAt: new Date().toISOString(),
+      baseRevision: 0, payload: { rating, mode: session.practice ? 'practice' : 'scheduled', schedulerVersion: '5.2.3' },
+    }
+    setSession({ ...session, attempts: [...session.attempts, event] })
+    queue(event)
+  }
+
+  function undo() {
+    if (!session) return
+    const previous = session.attempts.at(-1)
+    if (!previous) return
+    setSession({ ...session, attempts: session.attempts.slice(0, -1) })
+    queue({
+      v: 1, id: crypto.randomUUID(), type: 'undo', entityId: previous.entityId, occurredAt: new Date().toISOString(),
+      baseRevision: 0, payload: { eventId: previous.id },
+    })
+  }
+
+  async function nextBatch() {
+    if (pendingCount || flushing.current) return
+    try { start(await refresh()) } catch (error) { setSaveError(describe(error)) }
+  }
+
+  async function logout() {
+    setSigningOut(true)
+    setNotice('')
+    try {
+      await request('logout', {})
+      setLibrary(null)
+      setQuery('')
+      setBook('')
+      setSelected('')
+      setSession(undefined)
+      setSaveError('')
+      setPage('Today')
+    } catch (error) {
+      setNotice(describe(error))
+    } finally {
+      setSigningOut(false)
+    }
+  }
+
+  const books = library ? [...new Set(library.items.flatMap(item => item.capture.book?.title ? [item.capture.book.title] : []))] : []
+  const filtered = library?.items.filter(item => (!book || item.capture.book?.title === book) &&
+    [item.lemma, item.capture.word, item.definition, item.capture.book?.title, item.capture.book?.author]
+      .some(value => value?.toLowerCase().includes(query.trim().toLowerCase()))) ?? []
+  const detail = filtered.find(word => word.id === selected) ?? filtered[0]
+
+  return <div className={library ? 'shell' : 'signed-out'}>
+    <header className="header">
+      {library ? <button className="brand" onClick={() => go('Today')} aria-label="Perigee Home"><Orbit className="brand-mark" />Perigee</button> :
+        <div className="brand"><Orbit className="brand-mark" />Perigee</div>}
+      {library && <>
+        <nav aria-label="Main navigation">{pages.map(destination => <button key={destination} aria-current={page === destination && !session ? 'page' : undefined} onClick={() => go(destination)}><Icon name={icons[destination]} />{destination === 'Capture' ? 'Add word' : destination}</button>)}</nav>
+        {!!books.length && <div className="sources"><span className="eyebrow">Source books</span>
+          {books.map((title, index) => <button key={title} className={page === 'Library' && book === title ? 'selected' : ''} onClick={() => filter(title)}><i data-spine={index % 3} />{title}</button>)}
+        </div>}
+      </>}
+      <div className="account">
+        {library && <button className="avatar" aria-label="Account settings" onClick={() => go('Settings')}>P</button>}
+        <button className="icon-button" onClick={() => setTheme(dark ? 'light' : 'dark')} aria-label={dark ? 'Use light theme' : 'Use dark theme'}><Icon name={dark ? 'sun' : 'moon'} /></button>
+      </div>
+    </header>
+    <main ref={main} className={session ? 'review-main' : ''} tabIndex={-1}>
+      {library === undefined && (loadError ? <div role="alert"><p>{loadError}</p><button className="secondary" onClick={load}>Try again</button></div> : <p role="status">Opening Perigee…</p>)}
+      {library === null && <Auth ready={async () => { await refresh() }} />}
+      {library && <>
+        {(saveError || pendingCount > 0) && <div className="notice spread">
+          <span role={saveError ? 'alert' : 'status'}>{saveError || `Saving ${pendingCount} ${pendingCount === 1 ? 'change' : 'changes'}…`}</span>
+          {saveError && <button className="link" onClick={() => pendingCount ? flush() : refresh().then(() => setSaveError(''), error => setSaveError(describe(error)))}>Retry</button>}
+        </div>}
+        {notice && <p className="notice" role="status">{notice}</p>}
+        {session ? <Review entries={session.entries} step={session.attempts.length} previous={session.attempts.at(-1)?.payload.rating as Rating | undefined}
+          leave={() => { setSession(undefined); requestAnimationFrame(() => main.current?.focus()) }}
+          rate={rate} undo={undo} practice={session.practice} next={nextBatch} today={session.initialReviewed + session.attempts.length} goal={library.goal}
+          more={!session.practice && !pendingCount && library.batch.some(id => !session.entries.some(item => item.id === id))} />
+        : page === 'Today' ? <Dashboard library={library} books={books} filter={filter}
+          start={() => { if (!pendingCount) start(library) }} browse={() => go('Library')} select={select} showActivity={() => go('Activity')} />
+        : page === 'Library' ? <>
+          <div className="spread library-heading"><h1>Library</h1><button className="link" onClick={() => go('Capture')}>＋ Add word</button></div>
+          <div className={'splitview' + (mobileDetail && detail ? ' viewing-word' : '')}>
+            <section className="word-list">
+              <div className="filters"><label>Search words<input type="search" placeholder="Word, meaning or book" value={query} onChange={event => setQuery(event.target.value)} /></label>
+                <label>Source book<select value={book} onChange={event => setBook(event.target.value)}><option value="">All books</option>{books.map(title => <option key={title}>{title}</option>)}</select></label></div>
+              {filtered.length ? <WordRows items={filtered} select={select} selected={detail?.id} /> : <p>{library.items.length ? 'No words match your search.' : 'Your library is empty.'}</p>}
+            </section>
+            {detail && <div className="inspector"><button className="mobile-back link" onClick={() => { setMobileDetail(false); main.current?.focus() }}>‹　Library</button><WordDetails item={detail} practice={() => start(library, detail)} /></div>}
+          </div>
+        </> : page === 'Activity' ? <section className="form-page"><span className="eyebrow">Review history</span><h1>Learning activity</h1><Heatmap library={library} /></section>
+        : page === 'Capture' ? <CaptureForm saved={async () => { await refresh(); go('Library'); setBook(''); setQuery(''); setNotice('Word saved.') }} />
+        : <section className="form-page"><h1>Settings</h1>
+          <label>Appearance<select value={theme} onChange={event => setTheme(event.target.value as Theme)}><option value="system">Follow system</option><option value="light">Equinox · Light</option><option value="dark">Eclipse · Dark</option></select></label>
+          <button className="secondary sign-out" onClick={logout} disabled={signingOut || pendingCount > 0}>{signingOut ? 'Signing out…' : 'Sign out'}</button>
+        </section>}
+      </>}
+    </main>
+  </div>
+}
+
+createRoot(document.getElementById('root')!).render(<App />)

@@ -1,0 +1,199 @@
+import { useState } from 'react'
+import type { FormEvent } from 'react'
+import { describe, request, write } from './api'
+import type { Capture, Entry, Library } from './api'
+import { Passage } from './review'
+import { Orbit } from './visuals'
+
+export function Auth({ ready }: { ready: () => Promise<void> }) {
+  const [setup, setSetup] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const fields = new FormData(event.currentTarget)
+    const credentials = { username: String(fields.get('username')).trim(), password: String(fields.get('password')) }
+    setBusy(true)
+    setError('')
+    try {
+      await request(setup ? 'setup' : 'sessions', setup ? {
+        ...credentials,
+        bootstrapToken: String(fields.get('bootstrapToken')),
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      } : credentials)
+      await ready()
+    } catch (error) {
+      setError(describe(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return <section className="auth-card">
+    <Orbit />
+    <span className="eyebrow">Words worth returning to</span>
+    <h1>{setup ? 'Set up Perigee' : 'Sign in to Perigee'}</h1>
+    <form onSubmit={submit}>
+      <label>Username<input autoComplete="username" name="username" required /></label>
+      <label>Password<input autoComplete={setup ? 'new-password' : 'current-password'} type="password" name="password" required /></label>
+      {setup && <label>Bootstrap token<input autoComplete="off" type="password" name="bootstrapToken" required /></label>}
+      {error && <p className="notice" role="alert">{error}</p>}
+      <button className="primary" disabled={busy}>{busy ? 'Connecting…' : setup ? 'Create account' : 'Sign in'}</button>
+    </form>
+    <button className="link" onClick={() => { setSetup(!setup); setError('') }} disabled={busy}>
+      {setup ? 'Back to sign in' : 'First-time setup'}
+    </button>
+  </section>
+}
+
+export function CaptureForm({ saved }: { saved: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState('')
+  const [pending, setPending] = useState<Capture>()
+  const [accepted, setAccepted] = useState(false)
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = event.currentTarget
+    const fields = new FormData(form)
+    const get = (key: string) => String(fields.get(key) ?? '').trim()
+    const item: Capture = pending ?? {
+      v: 1,
+      id: crypto.randomUUID(),
+      capturedAt: new Date().toISOString(),
+      source: 'manual',
+      word: get('word'),
+      ...(get('definition') && { definition: get('definition') }),
+      ...(get('book') && { book: { title: get('book') } }),
+      ...((get('before') || get('after')) && { context: { before: get('before') ? get('before') + ' ' : '', after: get('after') ? ' ' + get('after') : '' } }),
+    }
+    if (!item.word) {
+      setNotice('Enter a word.')
+      return
+    }
+    setBusy(true)
+    setNotice('')
+    setPending(item)
+    try {
+      if (!accepted) {
+        await write('captures', item)
+        setAccepted(true)
+      }
+      await saved()
+      form.reset()
+      setPending(undefined)
+      setAccepted(false)
+    } catch (error) {
+      setNotice(describe(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return <section className="form-page">
+    <span className="eyebrow">Library</span><h1>Add a word</h1>
+    <form onSubmit={submit}>
+      <label>Word<input name="word" maxLength={256} required readOnly={!!pending} /></label>
+      <label>Definition <small>optional</small><textarea name="definition" rows={3} maxLength={8192} readOnly={!!pending} /></label>
+      <label>Book title <small>optional</small><input name="book" maxLength={256} readOnly={!!pending} /></label>
+      <fieldset><legend>Reading context <small>optional</small></legend>
+        <label>Before the word<textarea name="before" rows={2} maxLength={8191} readOnly={!!pending} /></label>
+        <label>After the word<textarea name="after" rows={2} maxLength={8191} readOnly={!!pending} /></label>
+      </fieldset>
+      {notice && <p className="notice" role="alert">{notice}</p>}
+      <button className="primary" disabled={busy}>{busy ? 'Saving…' : accepted ? 'Refresh library' : pending ? 'Retry saving' : 'Save word'}</button>
+    </form>
+  </section>
+}
+
+export function WordRows({ items, select, selected }: { items: Entry[]; select: (id: string) => void; selected?: string }) {
+  return items.map(item => <button key={item.id} onClick={() => select(item.id)} className={'word-row' + (item.id === selected ? ' selected' : '')} aria-current={item.id === selected || undefined}>
+    <span>{item.lemma}</span><small>{item.capture.book?.title ?? (item.capture.source === 'manual' ? 'Manual entry' : '')}　›</small>
+  </button>)
+}
+
+export function WordDetails({ item, practice }: { item: Entry; practice: () => void }) {
+  return <section className="word-details">
+    <h1 className="term">{item.lemma}</h1>
+    {item.partOfSpeech && <span className="eyebrow">{item.partOfSpeech}</span>}
+    <p className="definition">{item.definition || 'No definition available.'}</p>
+    <Passage entry={item} />
+    {item.capture.book && <cite>{item.capture.book.title}</cite>}
+    <button className="secondary" onClick={practice}>Practise this word →</button>
+  </section>
+}
+
+function dateKey(time: Date | string, timeZone?: string) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone, dateStyle: 'short' }).format(new Date(time))
+}
+
+function activity(library: Library) {
+  const undone = new Set(library.events.flatMap(event => event.type === 'undo' ? [event.payload.eventId] : []))
+  const days = new Map<string, number>()
+  for (const event of library.events) {
+    if (event.type !== 'review' || undone.has(event.id)) continue
+    const date = dateKey(event.occurredAt, library.timeZone)
+    days.set(date, (days.get(date) ?? 0) + 1)
+  }
+  return days
+}
+
+export function Heatmap({ library }: { library: Library }) {
+  const days = activity(library)
+  const count = 7 * 18
+  const today = new Date()
+  return <>
+    <div className="heatmap" role="img" aria-label={days.size + ' active days recorded. Chart shows the last ' + count + ' days.'}>
+      {Array.from({ length: count }, (_, index) => {
+        const day = new Date(today)
+        day.setDate(today.getDate() - count + 1 + index)
+        const label = dateKey(day, library.timeZone)
+        const reviews = days.get(label) ?? 0
+        return <span key={label} className={reviews ? 'active' : ''} title={label + ' · ' + reviews + ' reviews'} />
+      })}
+    </div>
+    <p className="dim">{days.size} {days.size === 1 ? 'active day' : 'active days'}</p>
+  </>
+}
+
+export function Dashboard({ library, start, browse, select, books, filter, showActivity }: {
+  library: Library
+  start: () => void
+  browse: () => void
+  select: (id: string) => void
+  books: string[]
+  filter: (book: string) => void
+  showActivity: () => void
+}) {
+  const hour = new Date().getHours()
+  return <>
+    <span className="eyebrow">Today</span>
+    <h1>Good {hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening'}</h1>
+    <div className="dashboard-grid">
+      <div className="goal">
+        <Orbit />
+        <span className="eyebrow">Daily goal</span>
+        <div className="big">{library.reviewed}<small>of {library.goal}</small></div>
+        <progress aria-label="Daily review goal" value={Math.min(library.reviewed, library.goal)} max={library.goal} />
+        <button className="primary" onClick={library.batch.length ? start : browse}>{library.batch.length ? 'Continue review　→' : 'Browse library　→'}</button>
+        {!library.batch.length && <p className="dim">{library.items.length ? 'You’re caught up for today.' : 'Add a word to begin your collection.'}</p>}
+      </div>
+      <section className="recent">
+        <div className="spread"><h2 className="eyebrow">Recent discoveries</h2><button className="link" onClick={browse}>View all　›</button></div>
+        {library.items.length ? <WordRows select={select} items={library.items.slice(0, 4)} /> : <p>Your saved words will appear here.</p>}
+      </section>
+      <dl className="metrics">
+        <div><dt>Words saved</dt><dd>{library.items.length}</dd></div>
+        <div><dt>In review</dt><dd>{library.items.filter(item => item.dueAt).length}</dd></div>
+        <div><dt>Active days</dt><dd>{activity(library).size}</dd></div>
+      </dl>
+    </div>
+    <div className="lower">
+      <section><div className="spread"><h2 className="eyebrow">From your books</h2><button className="link" onClick={browse}>Browse library　›</button></div>
+        {books.length ? <div className="shelf">{books.slice(0, 3).map(book => <button key={book} onClick={() => filter(book)}><span className="cover">{book}</span><small>{library.items.filter(item => item.capture.book?.title === book).length} words</small></button>)}</div> : <p>Save a word with a book title to start your bookshelf.</p>}
+      </section>
+      <section><div className="spread"><h2 className="eyebrow">Learning activity</h2><button className="link" onClick={showActivity}>View activity　›</button></div><Heatmap library={library} /></section>
+    </div>
+  </>
+}
