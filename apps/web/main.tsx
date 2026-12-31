@@ -149,10 +149,26 @@ function App() {
         event.returnValue = ''
       }
     }
-    window.addEventListener('online', flush)
+    function onAccountChange(event:StorageEvent){
+      if(event.key==='perigee-reader' && cache.current && cache.current.readerId!==event.newValue){
+        cache.current.close()
+        location.reload()
+      }
+    }
+    function resume(){
+      if(document.visibilityState==='visible' && cache.current && navigator.onLine) {
+        if(outbox.current.length) void flush()
+        else void load()
+      }
+    }
+    document.addEventListener('visibilitychange',resume)
+    window.addEventListener('storage',onAccountChange)
+    window.addEventListener('online', resume)
     window.addEventListener('beforeunload', beforeUnload)
     return () => {
-      window.removeEventListener('online', flush)
+      document.removeEventListener('visibilitychange',resume)
+      window.removeEventListener('storage',onAccountChange)
+      window.removeEventListener('online', resume)
       window.removeEventListener('beforeunload', beforeUnload)
     }
   }, [])
@@ -258,6 +274,10 @@ function App() {
     setNotice('Changes saved on this device.')
   }
 
+  const undone=new Set(library?.events.flatMap(e=>e.type==='undo'?[e.payload.eventId]:[]))
+  const latest=library?.events.findLast(e=>e.type==='review' && !undone.has(e.id))
+  const latestWord=library?.items.find(i=>i.id===latest?.entityId)
+
   const books = library ? [...new Set(library.items.flatMap(item => item.capture.book?.title ? [item.capture.book.title] : []))] : []
   const filtered = library?.items.filter(item =>
     (stateFilter ? item.status===stateFilter : item.status!=='trash') &&
@@ -316,7 +336,11 @@ function App() {
               </section>)}
               <details><summary>Edit meaning and tags</summary><MeaningEditor key={detail.id} item={detail} save={patch=>saveDetails(detail,patch)} /></details></div>}
           </div>
-        </> : page === 'Activity' ? <section className="form-page"><span className="eyebrow">Review history</span><h1>Learning activity</h1><Heatmap library={library} annual /></section>
+        </> : page === 'Activity' ? <section className="form-page"><span className="eyebrow">Review history</span><h1>Learning activity</h1><Heatmap library={library} annual />
+          {latest && latestWord && <button className="secondary" onClick={()=>void queue({
+            v:1,id:crypto.randomUUID(),type:'undo',entityId:latest.entityId,baseRevision:0,
+            occurredAt:new Date().toISOString(),payload:{eventId:latest.id}
+          })}>Undo last rating for {latestWord.lemma}</button>}</section>
         : page === 'Capture' ? <CaptureForm saved={async () => { await refresh(); go('Library'); setBook(''); setQuery(''); setNotice('Word saved.') }} />
         : <section className="form-page"><h1>Settings</h1>
           <label>Appearance<select value={theme} onChange={event => setTheme(event.target.value as Theme)}><option value="system">Follow system</option><option value="light">Equinox · Light</option><option value="dark">Eclipse · Dark</option></select></label>

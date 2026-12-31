@@ -45,3 +45,4 @@ Read AGENTS.md, ORCHESTRATOR.md and PROGRESS.md. Implement Perigee from the firs
 - 6B routes (coordinator) strict server build and 6 Orbit tests passed including credential isolation, ambiguity approval, scoped cover access and offline statistics. Origin pinned by BOOKORBIT_ORIGIN. Keys persist in private database and backups.
 - 5 retention (coordinator) tests/server/edits passed at day 29 and day 31 with late edit and capture retry. Source snapshots and independent backups retain originals per DATABASE.md.
 - 6C Settings (web) 3eed635 passed web build. Integrated opt-in configuration, local book statistics, ambiguity choices, deep links and cover fallback.
+- 3 reload (coordinator) npm run test:browser passed with Activity undo after reload, mobile tap reveal/rating, unique goal 1, storage account-change reset and foreground refresh.
