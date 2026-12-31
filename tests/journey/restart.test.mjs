@@ -1,3 +1,4 @@
+import {registerChanges} from '../../apps/server/changes.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -13,6 +14,7 @@ test('device capture, review, restart, lost ack, isolation and undo',async t=>{
   function start(){
     const app=createApp({bootstrapToken,databasePath:join(dir,'test.sqlite')})
     registerLibrary(app)
+    registerChanges(app)
     return app
   }
   let app=start()
@@ -37,6 +39,10 @@ test('device capture, review, restart, lost ack, isolation and undo',async t=>{
   assert.deepEqual(first.items[0].capture,lookup)
   const rated={...review,entityId:first.batch[0],occurredAt:new Date().toISOString()}
   assert.equal(await send('sync/push',rated,session),'accepted')
+  const page=(await call('sync/pull?limit=1',undefined,session)).json()
+  assert.equal(page.more,true)
+  assert.deepEqual(page.items[0].event,lookup)
+  const next='sync/pull?after='+page.cursor
   const saved=await library()
   assert.ok(saved.items[0].dueAt)
   await app.close()
@@ -44,12 +50,19 @@ test('device capture, review, restart, lost ack, isolation and undo',async t=>{
   assert.equal(await send('captures',lookup,device),'duplicate')
   assert.equal(await send('sync/push',rated,session),'duplicate')
   assert.deepEqual(await library(),saved)
+  const secondPage=(await call(next,undefined,session)).json()
+  assert.deepEqual(secondPage.items.map(item=>item.event),[rated])
+  assert.equal(secondPage.more,false)
+  assert.equal((await call(next,undefined,device)).statusCode,403)
   const second={username:'second',password}
   await call('admin/readers',second,session)
   const login=await call('sessions',second)
   const other={cookie:login.headers['set-cookie'].split(';')[0]}
   assert.equal(await send('sync/push',rated,other),'rejected')
   assert.deepEqual((await library(other)).items,[])
+  assert.equal((await call(next,undefined,other)).statusCode,409)
+  app.db.prepare('UPDATE sync_positions SET expires_at=0').run()
+  assert.equal((await call(next,undefined,session)).json().code,'cursor_expired')
   const undo={...rated,id:'undo',type:'undo',payload:{eventId:rated.id}}
   assert.equal(await send('sync/push',undo,session),'accepted')
   assert.equal((await library()).items[0].dueAt,null)
