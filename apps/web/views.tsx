@@ -30,7 +30,7 @@ export function Auth() {
     return {
       name, required: true, readOnly: busy,
       'aria-invalid': !!issues[name],
-      'aria-describedby': issues[name] ? name + '-error' : undefined,
+      'aria-describedby': issues[name] ? name + '-error' : name === 'bootstrapToken' ? 'setup-help' : undefined,
     }
   }
 
@@ -64,10 +64,10 @@ export function Auth() {
       const status = error instanceof ApiError ? error.status : 0
       setSystem(accepted || !status || status >= 500 || status === 429)
       if (setup && !accepted && error instanceof ApiError && error.code === 'invalid_bootstrap_token') {
-        setIssues({ bootstrapToken: 'This token is invalid. Copy the current token from Terminal.' })
+        setIssues({ bootstrapToken: 'This setup key is invalid. Check the latest key and try again.' })
         setCanCreate(false)
         const token = form.querySelector<HTMLInputElement>('[name=bootstrapToken]')
-        token?.setCustomValidity('Invalid token')
+        token?.setCustomValidity('Invalid setup key')
         token?.focus()
       } else if (accepted) {
         setError(status === 401
@@ -129,8 +129,9 @@ export function Auth() {
         {caps && <small role="status">Caps Lock is on.</small>}
       </div>
       {setup && <div className="auth-field">
-        <label htmlFor="bootstrapToken">Bootstrap token</label>
+        <label htmlFor="bootstrapToken">Setup key</label>
         <input id="bootstrapToken" autoComplete="off" data-1p-ignore="true" type="password" {...field('bootstrapToken')} />
+        <small id="setup-help">Only the first administrator needs this key. If you started Perigee locally, copy it from the terminal. Otherwise, ask whoever runs your server.</small>
         <FieldError name="bootstrapToken" message={issues.bootstrapToken} />
       </div>}
       {error && <p className="notice" data-system={system} id="auth-error" role="alert">{error}</p>}

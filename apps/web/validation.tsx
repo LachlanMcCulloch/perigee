@@ -19,8 +19,8 @@ export function authIssue(name: string, value: string) {
     if (value.length > 256) return 'Use at most 256 characters.'
   }
   if (name === 'bootstrapToken') {
-    if (!trimmed) return 'Enter your bootstrap token.'
-    if (trimmed.length > 512) return 'Check your token. It cannot exceed 512 characters.'
+    if (!trimmed) return 'Enter your setup key.'
+    if (trimmed.length > 512) return 'Check your setup key. It cannot exceed 512 characters.'
   }
   return ''
 }

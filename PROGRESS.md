@@ -88,3 +88,4 @@ Read AGENTS.md, ORCHESTRATOR.md, PROGRESS.md and HANDOVER.md. Resume from the ve
 - Mobile review sync feedback moved into header. Web build and Chromium journey passed, including failed sync, detail popover, successful retry, stable rating coordinates and single-line Retry in both layouts at 320, 390 and 458 px.
 - UAT sync flicker. Keep Retry mounted through failed pushes and delay Saving by 350 ms. npm run test:browser passed including a delayed failure and recovery.
 - UAT manual Retry feedback. Announce progress and outcome without shifting content, share active pushes and disable repeat taps. npm run test:browser passed including failure and recovery.
+- UAT setup key wording and local reader creation. Run python3 add-reader.py --dev with npm run dev, or omit --dev with run-local.sh. Chromium journey and temporary server reader creation and sign-in passed.

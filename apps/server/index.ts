@@ -133,13 +133,13 @@ export function createApp(options: AppOptions = {}): FastifyInstance {
       const message = field === 'password' ? 'Use a password with 12 to 256 characters.'
         : field === 'username' ? 'Use 1 to 128 letters or numbers, starting with a letter or number. You may also use . _ @ and -.'
         : field === 'timezone' ? 'Check your device time zone and try again.'
-        : field === 'bootstrapToken' ? 'Enter the bootstrap token from your setup file.'
+        : field === 'bootstrapToken' ? 'Enter your setup key.'
         : 'Check the setup fields and try again.'
       throw new HttpError(400, 'invalid_request', message)
     }
     const { bootstrapToken, ...credentials } = result.data
     if (!bootstrapHash || !timingSafeEqual(bootstrapHash, Buffer.from(tokenHash(bootstrapToken)))) {
-      throw new HttpError(403, 'invalid_bootstrap_token', 'A valid bootstrap token is required.')
+      throw new HttpError(403, 'invalid_bootstrap_token', 'A valid setup key is required.')
     }
     const readerId = await createLocalReader(db, credentials, 'admin')
     issueSession(reply, readerId)

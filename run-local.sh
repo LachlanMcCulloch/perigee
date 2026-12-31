@@ -27,7 +27,7 @@ process.exit(db.prepare("SELECT 1 FROM readers LIMIT 1").get()?0:1)
 '; then
   BOOTSTRAP_TOKEN=$(node -p 'require("node:crypto").randomBytes(32).toString("base64url")')
   export BOOTSTRAP_TOKEN
-  echo "First-time setup token: $BOOTSTRAP_TOKEN"
+  echo "Setup key: $BOOTSTRAP_TOKEN"
 fi
 if [ "${1:-}" = --dev ]; then
   export WEB_ORIGIN=http://localhost:5173 PORT=4318
