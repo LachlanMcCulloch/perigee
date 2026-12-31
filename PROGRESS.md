@@ -34,3 +34,4 @@ Read AGENTS.md, ORCHESTRATOR.md and PROGRESS.md. Implement Perigee from the firs
 - 4B archive (coordinator after 4A and 1B) tests/server/archive.test.mjs passed. Owner checks, configured HTTPS origin, one-use grant and Settings download/revoke controls. Device verification outstanding.
 - 7 activity (coordinator, after events and cache) node --test tests/scheduling/activity.test.mjs passed. Reader-local annual activity, current/longest streak, weekly and monthly counts include practice and exclude undone reviews.
 - 5 pull (coordinator after events) node --test tests/journey/restart.test.mjs passed. Opaque reader-bound cursors survive restart and expire after 30 days. Ordered capture/review/undo only. Web still refreshes whole projection.
+- 3 and 5 parity (coordinator) npm run test:browser passed against production build. Chromium offline restart and reconnect, exact due instant vs Node replay, mobile dark width check. No physical mobile or visual signoff.
