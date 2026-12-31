@@ -197,6 +197,16 @@ try {
   await rating.waitFor()
   const before = await rating.boundingBox()
   assert.ok(before.y+before.height<=740,'rating fits with sync warning')
+  const originalRetry = await retry.elementHandle()
+  const failedRetry = page.waitForResponse(response => response.url().endsWith('/sync/push') && response.status() === 409)
+  await page.route('**/sync/push',async route=>{
+    await new Promise(resolve=>setTimeout(resolve,150))
+    await route.fulfill({status:409,json:{message:'Still offline'}})
+  },{times:1})
+  await retry.tap()
+  await failedRetry
+  await page.locator('#sync-details').filter({hasText:'Still offline'}).waitFor({state:'attached'})
+  assert.ok(await originalRetry.evaluate(node=>node.isConnected),'failed retry keeps the same button mounted')
   await retry.tap()
   await page.locator('.review-sync').waitFor({state:'detached'})
   assert.deepEqual(await rating.boundingBox(),before,'retry does not shift rating buttons')

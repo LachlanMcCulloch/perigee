@@ -133,7 +133,6 @@ function App() {
   async function flush() {
     if (flushing.current || !outbox.current.length) return
     flushing.current = true
-    setSaveError('')
     try {
       do {
         while (outbox.current.length) {
@@ -148,6 +147,7 @@ function App() {
           outbox.current = outbox.current.filter(e=>e.id!==item.id)
           setPendingCount(outbox.current.length)
         }
+        setSaveError('')
         await refresh()
       } while (outbox.current.length)
       retries.current=0
@@ -346,7 +346,18 @@ function App() {
   }
   const detail = filtered.find(word => word.id === selected) ?? filtered[0]
 
-  const showSaveStatus = !!saveError || pendingCount > 0
+  const [showSaving, setShowSaving] = useState(false)
+  const pending = pendingCount > 0
+  useEffect(() => {
+    if (!pending) {
+      setShowSaving(false)
+      return
+    }
+    const timer = window.setTimeout(() => setShowSaving(true), 350)
+    return () => window.clearTimeout(timer)
+  }, [pending])
+
+  const showSaveStatus = !!saveError || (pending && showSaving)
   const retrySave = () => pendingCount ? flush() : refresh().then(
     () => setSaveError(''), error => setSaveError(describe(error))
   )
