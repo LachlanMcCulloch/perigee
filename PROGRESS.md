@@ -42,3 +42,4 @@ Read AGENTS.md, ORCHESTRATOR.md and PROGRESS.md. Implement Perigee from the firs
 - 8 transfer (web) 38bee14 strict web build passed. Integrated personal exports, restore preview and KOReader snapshot upload in Settings.
 - 2/5/7 editing (coordinator + editor 38ffff2) tests/server/edits, tests/sync and tests/portability passed. Whole-meaning definition, tag and status edits are durable, revision conflicts retain both versions, original occurrences preserved. Trash expiry and saved filters pending.
 - 6A adapter (orbit worker) b272eaa passed 5 synthetic tests and strict server build. Verified against public BookOrbit source 432432a74c. No live library queried.
+- 6B routes (coordinator) strict server build and 6 Orbit tests passed including credential isolation, ambiguity approval, scoped cover access and offline statistics. Origin pinned by BOOKORBIT_ORIGIN. Keys persist in private database and backups.

@@ -1,3 +1,4 @@
+import { registerBooks } from './books.ts'
 import { readFileSync } from 'node:fs'
 import { registerPortability } from './portability.ts'
 import { registerChanges } from './changes.ts'
@@ -21,6 +22,7 @@ registerLibrary(app)
 registerImports(app)
 registerGrouping(app)
 registerChanges(app)
+registerBooks(app,process.env.BOOKORBIT_ORIGIN)
 registerPortability(app)
 registerPlugin(app,process.env.PUBLIC_ORIGIN)
 app.get('/wordnet-license',async (_,reply)=>reply.type('text/plain').send(readFileSync(new URL('../../packages/dictionary/WORDNET-LICENSE.txt',import.meta.url))))

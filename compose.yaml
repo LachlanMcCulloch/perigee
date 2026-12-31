@@ -6,6 +6,7 @@ services:
     environment:
       BOOTSTRAP_TOKEN: ${BOOTSTRAP_TOKEN:-}
       PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-}
+      BOOKORBIT_ORIGIN: ${BOOKORBIT_ORIGIN:-}
     volumes:
       - perigee:/data
 volumes:
