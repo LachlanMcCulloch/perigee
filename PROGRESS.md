@@ -24,3 +24,4 @@ Read AGENTS.md, ORCHESTRATOR.md and PROGRESS.md. Implement Perigee from the firs
 - 2B (coordinator after 1B and 2A) npm test passed 16 plus Python. Multipart import retains byte-identical snapshot and historical fields, rejects invalid input and deduplicates retries. Import executes synchronously within a 16 MiB limit. Missing capture times use Unix epoch. Hardware snapshot export unverified.
 - 4A (plugin after 1A) 7cbd3f1 simulated queue test via Fengari. Additional transport compatibility, batching and hardware checks pending.
 - Foundation OIDC (identity after 1B) 39291ae passed server build and synthetic provider tests for binding, signature, state and replay. No real provider used.
+- 5 storage (coordinator after 3A and capture events) strict sync build and node --test tests/sync/cache.test.mjs passed. Dexie transaction, restart, pending overlay, logout guard. UI and service worker integration next.

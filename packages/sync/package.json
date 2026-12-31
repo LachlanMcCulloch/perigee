@@ -1,1 +1,1 @@
-{"name":"@perigee/sync","private":true,"type":"module"}
+{"name":"@perigee/sync","private":true,"type":"module","dependencies":{"@perigee/scheduling":"*","@perigee/shared":"*","dexie":"^4.4.7"},"exports":"./index.ts","scripts":{"build":"tsc -p ."}}
