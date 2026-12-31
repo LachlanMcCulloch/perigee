@@ -1,5 +1,5 @@
 # Execution state
-Pre-alpha. Issues 1–10 are implementation gates. None is complete.
+Pre-alpha implementation based on f7a2e88. The evidence below is local and synthetic. No remote issues have been closed. No live migration, pilot, deployment or publication has taken place.
 
 | Slice | Owner | State | Evidence or next action |
 |---|---|---|---|
@@ -11,11 +11,28 @@ Pre-alpha. Issues 1–10 are implementation gates. None is complete.
 | 1B, 2A, 3A | Scoped workers | Passed focused tests | See ORCHESTRATOR.md |
 | Design 3 | Product owner | Before release | Final responsive polish |
 
-## First dispatch
-See [HANDOVER.md](HANDOVER.md) for assignments and the launch prompt. Resume from the latest checkpoint below. The third visual checkpoint concerns release polish.
+## Resume point
+
+Read [device checks](docs/DEVICE-CHECKS.md) before the private pilot. The handover assigns pilot approval to the owner. Do not use real libraries for validation. Main implementation files are in apps/server, apps/web, packages and plugins/perigee.koplugin.
+
+| Gate | Local evidence | Outstanding |
+|---|---|---|
+| 1 Foundation | Bootstrap, local sessions, synthetic OIDC, scoped storage, clean container restart | Target proxy and provider compatibility |
+| 2 Discovery | WordNet, capture, snapshot recovery, idempotence and whole-meaning regrouping | Device snapshot export, additional morphology and occurrence-level controls |
+| 3 Learning | Node/browser due agreement, DST, review mix, repeat and undo after reload | Physical motion and assistive technology |
+| 4 Capture | Lua simulation, signed-in archive delivery, enrolment and revocation | Approved Kindle pilot, reconnect and TLS trust |
+| 5 Offline | IndexedDB overlay, conflicts, clock warning, retention and offline Chromium restart | Physical iPhone restart, low storage, interrupted updates. Browser refresh currently fetches the full reader projection. New manual captures require connectivity |
+| 6 Orbit | Synthetic catalog, ambiguity, disconnect, credential and cover isolation | Real server compatibility if requested |
+| 7 Insights | Activity, DST, practice isolation, tags and dynamic filters | Wider device checks |
+| 8 Operations | Restore drills, retention, simulated delivery and quiet hours | Actual channel compatibility and user-controlled upgrades |
+| 9 Beta | Browser and dependency checks | Device accessibility, final visual approval, licence and readiness review |
+| 10 Launch | Local build only | Multi-architecture verification, release and deployment approval |
 
 ## Continuation prompt
-Read AGENTS.md, ORCHESTRATOR.md and PROGRESS.md. Implement Perigee from the first unblocked slice. Use up to three inexpensive scoped subagents where available, with isolated paths, deterministic checks and durable checkpoints. Continue independent work while waiting for visual approvals. Respect deployment and release boundaries. Report verified results, open risks and the next resume point.
+
+Read AGENTS.md, ORCHESTRATOR.md, PROGRESS.md and HANDOVER.md. Resume from the verified Git head. Review outstanding gates without repeating completed assignments. Use only synthetic data and preserve the pilot, migration, release and deployment boundaries.
+
+## Implementation log
 
 - 2A (dictionary, after 1A) f7b522f passed focused node tests and strict workspace build. Synthetic senses only. Integrate at capture, licensed corpus still needed.
 - 3A (scheduler, after 1A) 696fe1c passed four focused Node tests and strict scheduler build. Integrate dailyQueue and replay in server, browser parity pending.
@@ -51,3 +68,9 @@ Read AGENTS.md, ORCHESTRATOR.md and PROGRESS.md. Implement Perigee from the firs
 - 7 collections (coordinator) focused edits test and npm run test:browser passed. Dynamic state, text, book, source and tag filters saved per reader. Filtered scheduled sessions honour introduction caps. Free practice does not count toward the goal.
 - 5 clock and retry (coordinator) journey test passed with future time adjustment and idempotent redelivery. Transient online errors use bounded exponential retry with jitter.
 - 9 dependency and web checks (coordinator) removed @fastify/static after moderate glob advisories, registered explicit build assets. npm audit and npm audit --omit=dev both reported zero. Strict server build and Chromium journey passed. Added desktop inert card, mobile settings, long word, paste, empty search and logout assertions.
+
+## Integrated verification
+
+- Clean npm ci --offline used the populated dependency cache. npm test passed 39 Node tests, the Python snapshot probe and the Lua queue, pairing and hook simulation. No physical hardware or production services were used.
+- npm run build ran all six workspace scripts. node tests/web/journey.mjs passed offline reload, Node/browser schedule parity, reconnect, post-reload undo, touch, desktop controls, paste, search, mobile settings, long text and logout. docker compose config -q and git diff --check passed. Both npm audit and npm audit --omit=dev reported zero known vulnerabilities at verification.
+- A concurrent Docker rebuild exhausted temporary disk and interrupted Vite. Removed matching ephemeral build cache and reran the workspace build and browser checks successfully. The final container check uses the same lockfile with a temporary local npm cache mount and offline install/prune because direct registry access in the builder failed.
