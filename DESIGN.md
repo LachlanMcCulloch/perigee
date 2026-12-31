@@ -12,3 +12,6 @@ Open [prototype.html](docs/prototype.html) locally. The moon or sun toggles them
 
 Both themes use the same geometry and typography. Use 6px corners for fields, buttons, cards and quotes. Keep the avatar circular. Theme changes affect colour and backgrounds only.
 Inset dropdown carets 14px from the right edge and reserve 42px for the indicator and its spacing.
+
+## Responsive navigation
+From 960px, reserve 220px for persistent navigation, source-book filters and account controls. Pair the review goal with recent words, then show a bookshelf and activity history. Library search and the selected meaning share one screen. Preserve filters when returning from practice. Keep review text bounded. At 761–959px retain horizontal navigation. At 760px and below prioritise the review action, bottom navigation and single-screen word details.

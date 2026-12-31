@@ -32,6 +32,7 @@ strong{display:block;font:29px Georgia}p{color:var(--muted)}.heat{display:grid;g
 .review{display:flex;flex-direction:column;min-height:calc(100svh - 180px)}.review .actions{margin-top:auto;padding-top:22px}.definition{font:22px/1.45 Georgia;margin:14px 0}blockquote{font:19px/1.55 Georgia;margin:20px 0;padding:20px}blockquote small{display:block;margin-top:8px;font:13px Arial}
 input,select,textarea{border:1px solid var(--line);padding:10px 12px;border-radius:var(--radius);background:var(--bg);max-width:100%}input,textarea{width:100%;cursor:text;font-size:16px}textarea{min-height:130px}
 summary{cursor:pointer;color:var(--accent);min-height:44px;padding:10px 0}details{border-top:1px solid var(--line);margin-bottom:18px}.notice{font-size:13px;padding:10px;background:var(--soft);text-align:center;margin-bottom:16px}.dim{font-size:13px;color:var(--muted)}.wrap{flex-wrap:wrap}.end{text-align:center;padding:50px 0}.end svg{max-width:180px;color:var(--accent)}
+@media(min-width:761px) and (max-width:959px){nav button{padding:0 5px}nav{gap:3px}.grid{column-gap:22px}.metrics div{padding-inline:6px}}
 @media(max-width:760px){
 header,main{width:calc(100% - 40px)}header{height:75px;border:0}.brand{font-size:23px}
 nav{position:fixed;z-index:5;bottom:0;left:0;right:0;border-top:1px solid var(--line);background:var(--bg);padding:4px 12px calc(5px + env(safe-area-inset-bottom));gap:0}
@@ -46,6 +47,49 @@ select{appearance:none;-webkit-appearance:none;padding-right:42px;background-ima
 :root.dark{--caret:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 8'%3E%3Cpath d='M2 1.5 7 6.5 12 1.5' fill='none' stroke='%23f7f3ff' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
 @media(forced-colors:active){select{appearance:auto;background-image:none;padding-right:12px}}
 input::placeholder{color:var(--muted);opacity:1}
+
+.desktop,.sources{display:none}
+@media(min-width:960px){
+ body{padding-left:220px}
+ header{position:fixed;inset:0 auto 0 0;width:220px;height:100dvh;flex-direction:column;align-items:stretch;justify-content:flex-start;border:0;border-right:1px solid var(--line);padding:25px 18px;overflow:auto;background:color-mix(in srgb,var(--soft) 44%,var(--bg))}
+ .brand,nav button{justify-content:flex-start;padding-left:12px}
+ nav{display:grid;grid-template-columns:1fr;gap:5px;margin:20px 0 12px}
+ nav button{text-align:left;border-radius:6px}
+ nav svg{margin-right:14px}
+ nav .active,nav button:hover,.sources button:hover,#results .selected{background:var(--soft);box-shadow:none;color:var(--ink)}
+ .sources{display:grid;border-top:1px solid var(--line);padding-top:24px}
+ .sources .k{padding:0 10px 10px}
+ .sources button{display:flex;align-items:center;gap:9px;text-align:left;padding:5px 9px;font-size:13px;border-radius:6px}
+ .sources i{width:5px;height:20px;border-radius:2px;background:var(--spine)}
+ header>.flex{margin-top:auto;border-top:1px solid var(--line);padding-top:14px;flex-direction:row-reverse;gap:0}
+ .avatar{width:auto;background:none;font-size:14px}
+ .avatar:after{content:"  Alex Morgan";white-space:pre;font-weight:500}
+ main{width:min(100% - 72px,1200px);padding-top:42px}
+ .grid{grid-template-columns:1.08fr 1fr;column-gap:36px}
+ .recent{padding:6px 0}.stats>.link{display:none}
+ .metrics{margin-bottom:20px}
+ .hero .art{max-width:260px;right:0;top:-21%}
+ .desktop{display:block}
+ .lower,.splitview{display:grid;grid-template-columns:1.08fr 1fr;gap:36px}
+ .lower{margin-top:14px;border-top:1px solid var(--line);padding-top:16px}
+ .shelf{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:10px}
+ .cover{display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;aspect-ratio:.72;max-height:220px;width:100%;border-radius:3px 6px 6px 3px;box-shadow:0 4px 8px #13171622,inset 6px 0 0 #0002,inset 8px 0 0 #fff2;color:#fff7da;font:italic clamp(17px,1.6vw,25px)/1.1 Georgia;padding:12px;background:var(--spine)}
+ .cover:before{content:'';position:absolute;inset:8px 7px 8px 12px;border:1px solid #fff6}
+ .cover:after{content:'✦';position:absolute;top:10%;font-size:14px}
+ .cover0{background:radial-gradient(ellipse 120% 26% at 30% 100%,#346771 70%,transparent 71%),radial-gradient(ellipse 120% 26% at 90% 94%,#84a9a5 70%,transparent 71%),#234551}
+ .cover1{background:linear-gradient(130deg,transparent 68%,#0d3727 68%),linear-gradient(220deg,transparent 66%,#305b42 66%),#183c32}
+ .cover2{background:radial-gradient(circle at 50% 92%,#ecad5a 22%,transparent 23%),#993f23}
+ .shelf small{display:block;margin:9px 0}
+ .shelf button:hover .cover{transform:translateY(-3px)}
+ .lower .heat{margin-top:10px;max-height:200px}
+ .lower .heat i{aspect-ratio:auto;min-height:clamp(14px,1.45vw,24px)}
+ .splitview{grid-template-columns:1fr 1.08fr}
+ .inspector{border-left:1px solid var(--line);padding-left:30px;min-width:0}
+ .inspector .term{font-size:42px}
+ #results .row{padding-inline:10px}
+ #results{margin-top:12px}
+ .review{min-height:calc(100svh - 100px)}
+}
 </style>
 <header></header><main tabindex="-1"></main>
 <script>
@@ -72,15 +116,24 @@ const select=(id,values,value)=>`<select aria-label="${id}" id="${id}">${values.
 const def=i=>s.edits[i]||words[i][3+(s.sense[i]||0)]
 const context=i=>words[i][5]?`<blockquote>“${words[i][5].replace(words[i][0],`<i>${words[i][0]}</i>`)}”<small>${words[i][2]}</small></blockquote>`:''
 const stats=()=>`<div class="metrics"><div><strong>${12+s.events.length}</strong>Reviewed</div><div><strong>8 days</strong>Streak</div><div><strong>${Math.round(100*(86+s.events.filter(Boolean).length)/(100+s.events.length))}%</strong>Recall</div></div>`
-const heat=()=>key('Learning activity')+`<div class="heat" aria-label="18 weeks of sample activity">${Array.from({length:126},(_,i)=>`<i style="opacity:${i>117?.75:i===117?.08:[.08,.2,.4,.65,.9][(i*37+i%9*7)%5]}"></i>`).join('')}</div><div class="flex dim"><span>18 weeks ago</span>Today</div>`
+const heat=()=>key('Learning activity')+`<div class="heat" aria-label="18 weeks of sample activity">${Array.from({length:126},(_,i)=>`<i style="opacity:${i>117?.75:i===117?.08:[.08,.08,.24,.4,.65,.9][Math.floor(Math.abs(Math.sin((i+1)*12.9898)*43758.5453)%1*6)]}"></i>`).join('')}</div><div class="flex dim"><span>18 weeks ago</span>Today</div>`
 function rows(recent=false){
 return words.map(([w,,b],i)=>recent&&i>=4||!recent&&((book&&book!==b)||!`${w} ${b} ${def(i)}`.toLowerCase().includes(query.trim().toLowerCase()))?'':btn('word'+i,`<span class="word">${w}</span><small>${b}　›</small>`,'row')).join('')||`<p>No words match your search.</p>${btn('clear','Clear filters','link')}`}
+const wide=matchMedia('(min-width:960px)')
+const books=[...new Set(words.map(w=>w[2]))]
+function shelf(side=false){
+return books.map((b,j)=>btn('shelf'+j,side?
+ '<i style="--spine:'+['#487f91','#508858','#bd643a'][j]+'"></i>'+b:
+ '<span class="cover cover'+j+'">'+b+'</span><small>'+words.filter(w=>w[2]===b).length+' words</small>')).join('')
+}
 function home(){
 const n=s.events.length
 return key('Today　 /　 8 day streak')+`<h1>Good ${new Date().getHours()<12?'morning':new Date().getHours()<18?'afternoon':'evening'}, Alex</h1>
 <div class="grid"><div class="intro"><div class="hero">${orbit}${key('Daily goal')}<div class="big">${12+n}<small>of 20</small></div><div class="track"><i style="width:${(12+n)*5}%"></i></div>${btn(n===8?'Library':'continue',n===8?'Goal reached · Browse library →':'Continue review　→','primary')}</div></div>
-<div class="recent"><div class="flex">${key('Recent discoveries')}${btn('Library','View all　›','link')}</div>${rows(true)}</div>
-<div class="stats">${stats()}${btn('Activity','Explore activity　→','link')}</div></div>`}
+<div class="recent"><div class="flex">${key('Recent discoveries')}${btn('all','View all　›','link')}</div>${rows(true)}</div>
+<div class="stats">${stats()}${btn('Activity','Explore activity　→','link')}</div></div>
+<section class="desktop lower"><div><div class="flex">${key('From your books')}${btn('all','Browse library　›','link')}</div><div class="shelf">${shelf()}</div></div>
+<div><div class="flex">${key('Learning activity')}${btn('Activity','View activity　›','link')}</div>${heat().replace(key('Learning activity'),'')}</div></section>`}
 function meaning(i){
 const [w,pos,,,alt,,related]=words[i]
 return `<h1 class="term">${w}</h1>${key(pos)}<div class="definition">${esc(def(i))}</div>${context(i)}
@@ -95,27 +148,44 @@ ${reveal?meaning(index):`<div class="prompt">${orbit}<h1 class="term">${w[0]}</h
 <div class="actions">${reveal?btn('again','Again','secondary')+btn('good','Got it','primary'):btn('reveal','Reveal meaning','primary')}</div></div>`}
 function detail(){
 return `<div class="flex">${btn('Library','‹　Library')}${btn('edit',editable?'Cancel':'Edit definition','link')}</div>`+(editable?`<h1>${words[index][0]}</h1><textarea aria-label="Definition" maxlength="900">${esc(def(index))}</textarea>${btn('save','Save definition','primary')}`:meaning(index)+key('Learning history')+`<div class="row">Source <b>${words[index][2]}</b></div><div class="row">Today <b>${index<s.events.length?s.events[index]?'Got it':'Again':'Due'}</b></div>${gap}${btn('practice','Practise this word','primary')}`)}
+function library(){
+const list=key('8 words')+`<h1>Library</h1><input type="search" aria-label="Search vocabulary" placeholder="Search words, definitions or books" value="${esc(query)}">${gap}<div class="flex">${select('Book',['All books',...new Set(words.map(w=>w[2]))],book||'All books')}${btn('clear','Clear filters','link')}</div><div id="results">${rows()}</div>`
+return wide.matches?'<div class="splitview"><div>'+list+'</div><aside class="inspector"></aside></div>':list
+}
+function inspectWord(){
+if(!$('.inspector'))return
+const matches=[...document.querySelectorAll('#results [data-a^="word"]')]
+if(!matches.length){$('.inspector').innerHTML='';return}
+const selected=matches.find(x=>x.dataset.a==='word'+index)||matches[0]
+index=Number(selected.dataset.a.slice(4))
+selected.classList.add('selected')
+$('.inspector').innerHTML=detail().replace(btn('Library','‹　Library'),key('Word details'))
+}
 function render(scroll=true){
 try{localStorage.setItem('perigee-demo-v1',JSON.stringify(s))}catch{local=false}
 const dark=s.theme==='Eclipse'||s.theme==='System'&&media.matches
 document.documentElement.classList.toggle('dark',dark)
 document.body.classList.toggle('focus',page==='Review')
-$('header').innerHTML=btn('Today',orbit.replace('class="art"','')+'Perigee','brand')+`<nav>${['Today','Library','Activity','Settings'].map(x=>btn(x,icon(x)+x,(page==='detail'?'Library':page)===x?'active':'')).join('')}</nav><div class="flex"><button class="icon" aria-label="Switch to ${dark?'Equinox':'Eclipse'}" data-a="theme">${icon(dark?'sun':'moon')}</button>${btn('Settings','AM','icon avatar')}</div>`
-main.className=page==='Today'?'':'narrow'
+$('header').innerHTML=btn('Today',orbit.replace('class="art"','')+'Perigee','brand')+`<nav>${['Today','Library','Activity','Settings'].map(x=>btn(x,icon(x)+x,(page==='detail'?'Library':page)===x?'active':'')).join('')}</nav><div class="sources">${key('Your books')}${shelf(true)}</div><div class="flex"><button class="icon" aria-label="Switch to ${dark?'Equinox':'Eclipse'}" data-a="theme">${icon(dark?'sun':'moon')}</button>${btn('Settings','AM','icon avatar')}</div>`
+main.className=page==='Today'||(wide.matches&&['Library','detail'].includes(page))?'':'narrow'
 const banner=!local?'Storage unavailable · Changes last until you close this page.':s.sync==='Offline'?'Offline demo · Changes stay on this device.':s.sync==='Pending'?'Demo · Waiting to sync':s.sync==='Error'?'Demo · Sync failed. '+btn('retry','Try again','link'):''
 main.innerHTML=(banner?`<div class="notice" role="status">${banner}</div>`:'')+({
-Today:home,Review:study,detail,
-Library:()=>key('8 words')+`<h1>Library</h1><input type="search" aria-label="Search vocabulary" placeholder="Search words, definitions or books" value="${esc(query)}">${gap}<div class="flex">${select('Book',['All books',...new Set(words.map(w=>w[2]))],book||'All books')}${btn('clear','Clear filters','link')}</div><div id="results">${rows()}</div>`,
+Today:home,Review:study,detail:wide.matches?library:detail,
+Library:library,
 Activity:()=>key('Learning overview')+'<h1>Activity</h1>'+stats()+heat()+gap+key('Last 30 days')+'<div class="row">Days practised<b>24 of 30</b></div><div class="row">Longest streak<b>17 days</b></div><p>Sample history. Recall combines 100 previous attempts with today’s prototype ratings.</p>',
 Settings:()=>key('Alex Morgan')+`<h1>Settings</h1><label class="row">Appearance ${select('Theme',['System','Equinox','Eclipse'],s.theme)}</label><p>Equinox is light. Eclipse is dark. System follows your device.</p>${gap}${key('Prototype controls')}<label class="row">Sync preview ${select('Sync',['Online','Offline','Pending','Error'],s.sync)}</label><p>Fictional words and reading history. Changes stay in this browser. Sync and scheduling are simulated.</p>${btn('reset','Reset sample data','secondary')}`
 })[page]()
+inspectWord()
 if(scroll){window.scrollTo(0,0);main.focus({preventScroll:true})}
 }
 document.addEventListener('click',e=>{
 const a=e.target.closest('[data-a]')?.dataset.a
 if(!a)return
 if(a==='theme'){s.theme=document.documentElement.classList.contains('dark')?'Equinox':'Eclipse';render(false);return}
-if(a==='retry')s.sync='Online'
+if(a.startsWith('shelf')||a==='all'){
+book=a==='all'?'':books[Number(a.slice(5))];query='';page='Library';editable=false
+}
+else if(a==='retry')s.sync='Online'
 else if(a==='hint'){hint=!hint;render(false);return}
 else if(a==='reveal')reveal=true
 else if(a==='continue'||a==='practice'){
@@ -129,24 +199,25 @@ else s.events.push(a==='good')
 reveal=hint=false
 }
 else if(a==='undo'){s.events.pop();if(s.events.length<s.start)s.start=Math.max(0,s.start-5);hint=false;reveal=true}
-else if(a.startsWith('word')){index=Number(a.slice(4));page='detail';editable=false}
+else if(a.startsWith('word')){if(page==='Today'){book=query=''}index=Number(a.slice(4));page='detail';editable=false}
 else if(a.startsWith('sense')){s.sense[index]=Number(a.slice(5));delete s.edits[index]}
-else if(a==='edit')editable=!editable
+else if(a==='edit'){editable=!editable;if(wide.matches)page='detail'}
 else if(a==='save'){const v=$('textarea').value.trim();if(!v){$('textarea').focus();return}s.edits[index]=v;editable=false}
-else if(a==='clear'){book=query=''}
+else if(a==='clear'){book=query='';editable=false}
 else if(a==='reset'){s=initial();book=query='';page='Today'}
 else{page=a;editable=false}
 render()
 })
-document.addEventListener('input',e=>{if(e.target.type==='search'){query=e.target.value;$('#results').innerHTML=rows()}})
+document.addEventListener('input',e=>{if(e.target.type==='search'){query=e.target.value;editable=false;$('#results').innerHTML=rows();inspectWord()}})
 document.addEventListener('change',e=>{
 const v=e.target.value
 if(e.target.id==='Theme')s.theme=v
 else if(e.target.id==='Sync')s.sync=v
-else if(e.target.id==='Book')book=v==='All books'?'':v
+else if(e.target.id==='Book'){book=v==='All books'?'':v;editable=false}
 else return
 render(false)
 })
+wide.addEventListener('change',()=>render(false))
 media.addEventListener('change',()=>{if(s.theme==='System')render(false)})
 render()
 </script></html>
