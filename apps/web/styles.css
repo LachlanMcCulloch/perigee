@@ -222,3 +222,15 @@ kbd { font: 500 12px sans-serif; padding: 3px 7px; border-radius: 4px; border: 1
   .actions { margin-top: auto }
   .actions button { font-size: 14px; min-height: 52px }
 }
+
+/* Keep nested settings controls within the reading column at elevated zoom. */
+.form-page, .form-page section, .word-list, .filters, details, fieldset, label, form { min-width: 0; overflow-wrap: anywhere }
+.form-page section { border-top: 1px solid var(--line); padding: 22px 0; margin-top: 18px }
+.form-page label { margin-block: 8px }
+.form-page a { color: var(--accent); text-underline-offset: 3px }
+.form-page img { max-width: 100%; height: auto }
+input[type=checkbox] { width: 20px; height: 20px; min-height: 0; vertical-align: middle; accent-color: var(--btn) }
+label:has(input[type=checkbox]) { min-height: 44px; align-content: center; cursor: pointer }
+summary { cursor: pointer; min-height: 44px; padding-block: 12px; font-weight: 600 }
+summary:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px }
+.word-row, .word-details, .prior-contexts { overflow-wrap: anywhere }

@@ -1,16 +1,21 @@
 import assert from 'node:assert/strict'
-import {fileURLToPath} from 'node:url'
 import {chromium} from 'playwright-core'
-import serve from '@fastify/static'
+import {registerShell} from '../../apps/server/shell.ts'
 import {createApp} from '../../apps/server/index.ts'
 import {registerLibrary} from '../../apps/server/library.ts'
+import {registerBooks} from '../../apps/server/books.ts'
+import {registerAlerts} from '../../apps/server/alerts.ts'
+import {registerDelivery} from '../../apps/server/delivery.ts'
 import {registerPlugin} from '../../apps/server/plugin.ts'
 import {replay} from '@perigee/scheduling'
 
 const app=createApp({bootstrapToken:'synthetic',secureCookies:false})
 registerLibrary(app)
 registerPlugin(app)
-await app.register(serve,{root:fileURLToPath(new URL('../../apps/web/dist/',import.meta.url))})
+registerAlerts(app)
+registerDelivery(app)
+registerBooks(app)
+registerShell(app)
 const address=await app.listen({host:'127.0.0.1',port:0})
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM??'/usr/bin/chromium'})
 try {
@@ -33,6 +38,8 @@ try {
   await page.waitForFunction(async()=>!!(await navigator.serviceWorker.getRegistration())?.active)
   await page.reload()
   await click('Continue review')
+  await page.locator('.prompt .term').click()
+  assert.equal(await page.locator('.answer').count(),0)
   await page.keyboard.press('Space')
   await page.waitForSelector('text=Got it')
   await page.context().setOffline(true)
@@ -68,6 +75,26 @@ try {
   await page.waitForSelector('.end')
   await page.waitForFunction(async()=> (await (await fetch('/api/v1/entries')).json()).events.length===3)
   assert.equal((await entries()).reviewed,1)
+  await click('Finish')
+  await click('Settings')
+  await page.waitForSelector('text=Daily delivery time')
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'mobile settings width')
+  await click('Add word')
+  await page.locator('summary').filter({hasText:'Paste several words'}).click()
+  await page.locator('details textarea').fill('perigee\n'+ 'b'.repeat(180)+'\t'+ 'description '.repeat(90))
+  await click('Save words')
+  await page.waitForSelector('text=Word saved.')
+  assert.equal((await entries()).items.length,3)
+  await page.getByRole('searchbox').fill('missing-fixture')
+  await page.waitForSelector('text=No words match your search.')
+  await page.getByRole('searchbox').fill('bbbb')
+  await page.locator('.word-row').first().click()
+  await page.locator('.word-details').waitFor()
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'long word width')
+  await click('Settings')
+  await click('Sign out')
+  await page.waitForSelector('input[name=username]')
+  assert.equal(await page.evaluate(()=>localStorage.getItem('perigee-reader')),null)
   assert.deepEqual(errors,[])
   console.log('Chromium offline restart, Node schedule parity, reconnect and mobile dark layout passed')
 } finally {

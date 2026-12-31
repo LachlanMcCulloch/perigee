@@ -8,8 +8,7 @@ import { registerChanges } from './changes.ts'
 import { registerPlugin } from './plugin.ts'
 import { registerGrouping } from './grouping.ts'
 import { registerImports } from './import/index.ts'
-import { fileURLToPath } from 'node:url'
-import serve from '@fastify/static'
+import {registerShell} from './shell.ts'
 import { createApp } from './index.ts'
 import { registerLibrary } from './library.ts'
 
@@ -36,5 +35,5 @@ registerPortability(app)
 registerPlugin(app,process.env.PUBLIC_ORIGIN)
 app.get('/wordnet-license',async (_,reply)=>reply.type('text/plain').send(readFileSync(new URL('../../packages/dictionary/WORDNET-LICENSE.txt',import.meta.url))))
 app.get("/health", async () => ({ok:true}))
-await app.register(serve,{root:fileURLToPath(new URL('../web/dist/',import.meta.url))})
+registerShell(app)
 await app.listen({host:process.env.HOST ?? '127.0.0.1',port:Number(process.env.PORT ?? 3000)})
