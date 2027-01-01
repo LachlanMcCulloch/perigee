@@ -102,8 +102,14 @@ export function BookSource({book,link=false}:{book?:Book;link?:boolean}) {
   return <div className="reading-source">
     <CoverArt book={book} mini/>
     <div><span className="eyebrow">From your reading</span>
-      <strong>{link && source ? <a href={source.link} target="_blank" rel="noreferrer">{book.title} ↗</a> : book.title}</strong>
+      <strong>{book.title}</strong>
       {author && <small>{author}</small>}
     </div>
+    {link && source && <a className="book-link" href={source.link} target="_blank" rel="noreferrer"
+      aria-label={`Open ${book.title} in BookOrbit (new tab)`} title="Open in BookOrbit">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M13 4h7v7m0-7L10 14M9 5H4v15h15v-5"/>
+      </svg>
+    </a>}
   </div>
 }

@@ -340,6 +340,17 @@ try {
   await click('Save words')
   await page.waitForSelector('text=Word saved.')
   assert.equal((await entries()).items.length,3)
+  assert.equal(await page.locator('.word-row').filter({hasText:'perigee'}).locator('.word-initial').innerText(),'P')
+  await page.locator('.word-row').filter({hasText:'Glass Gardens'}).first().click()
+  const external=page.getByRole('link',{name:'Open Glass Gardens in BookOrbit (new tab)'})
+  await external.waitFor()
+  assert.equal(await external.getAttribute('target'),'_blank')
+  for(const width of [1280,320,458]) {
+    await page.setViewportSize({width,height:740})
+    const box=await external.boundingBox()
+    assert.ok(box.width>=44 && box.x+box.width<=width)
+  }
+  await page.locator('.mobile-back').click()
   await page.getByRole('searchbox').fill('missing-fixture')
   await page.waitForSelector('text=No words match your search.')
   await page.getByRole('searchbox').fill('bbbb')

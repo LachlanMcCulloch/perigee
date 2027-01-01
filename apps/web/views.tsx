@@ -209,7 +209,9 @@ export function CaptureForm({ saved,readerId }: { readerId:string; saved: () => 
 
 export function WordRows({ items, select, selected }: { items: Entry[]; select: (id: string) => void; selected?: string }) {
   return items.map(item => <button key={item.id} onClick={() => select(item.id)} className={'word-row' + (item.id === selected ? ' selected' : '')} aria-current={item.id === selected || undefined}>
-    {item.capture.book && <CoverArt mini book={item.capture.book}/>}<span className="row-term">{item.lemma}</span><small>{item.capture.book?.title ?? (item.capture.source === 'manual' ? 'Manual entry' : '')}　›</small>
+    {item.capture.book ? <CoverArt mini book={item.capture.book}/> :
+      <span className="word-initial" aria-hidden="true">{Array.from(item.lemma.trim())[0]?.toUpperCase()}</span>}
+    <span className="row-term">{item.lemma}</span><small>{item.capture.book?.title ?? (item.capture.source === 'manual' ? 'Manual entry' : 'No book')}　›</small>
   </button>)
 }
 

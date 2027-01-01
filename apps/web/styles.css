@@ -316,3 +316,7 @@ summary:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outli
   .prompt:has(.context-toggle) .hint-guard { flex: none; padding-block: 0; margin-top: 0 }
   .prompt:has(.context-toggle) .context-toggle { min-height: 48px }
 }
+.word-row .word-initial { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--soft); color: var(--muted); font: italic 19px Georgia, serif }
+.reading-source > div { min-width: 0 }
+.book-link { flex: none; display: grid; place-items: center; margin-left: auto; width: 44px; height: 44px; color: var(--muted); border-radius: var(--radius) }
+.book-link:hover, .book-link:focus-visible { color: var(--accent) }
