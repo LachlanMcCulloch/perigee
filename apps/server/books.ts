@@ -2,7 +2,7 @@ import {createHash} from 'node:crypto'
 import type {FastifyInstance} from 'fastify'
 import {z} from 'zod'
 import type {Capture} from '@perigee/shared'
-import {loadOrbitLibrary,type OrbitConfig} from './orbit.ts'
+import {loadOrbitLibrary,validOrbitOrigin,type OrbitConfig} from './orbit.ts'
 import {transaction} from './database.ts'
 import {HttpError} from './identity.ts'
 
@@ -10,9 +10,9 @@ type Book=NonNullable<Capture['book']>
 const credentials=z.strictObject({libraryId:z.int().positive(),apiKey:z.string().regex(/^[!-~]{1,512}$/)})
 const choice=z.strictObject({remoteId:z.int().positive()})
 function unavailable(){return new HttpError(404,'not_found','Book unavailable.')}
-export function registerBooks(app:FastifyInstance,origin?:string,fetcher:typeof fetch=fetch){
+export function registerBooks(app:FastifyInstance,origin?:string,fetcher:typeof fetch=fetch,localHttp=false){
   const db=app.db
-  if(origin && (new URL(origin).origin!==origin || !origin.startsWith('https://'))) throw Error('BOOKORBIT_ORIGIN requires an HTTPS origin.')
+  if(origin && !validOrbitOrigin(origin,localHttp)) throw Error('Use an HTTPS BookOrbit origin or explicitly enable local HTTP for a .home.arpa host.')
   function settings(owner:string){
     return db.prepare('SELECT origin,library_id AS libraryId,api_key AS apiKey FROM orbit_settings WHERE reader_id=? AND origin=?')
       .get(owner,origin??'') as OrbitConfig|undefined
@@ -40,7 +40,7 @@ export function registerBooks(app:FastifyInstance,origin?:string,fetcher:typeof 
     const input=credentials.safeParse(req.body)
     if(!origin || !input.success) throw new HttpError(400,'config','Check BookOrbit configuration.')
     const config={origin,...input.data}
-    if(!await loadOrbitLibrary(config,fetcher)) throw new HttpError(503,'disconnected','Cannot verify this library.')
+    if(!await loadOrbitLibrary(config,fetcher,localHttp)) throw new HttpError(503,'disconnected','Cannot verify this library.')
     transaction(db,()=>{
       db.prepare('DELETE FROM orbit_settings WHERE reader_id=?').run(readerId)
       db.prepare('INSERT INTO orbit_settings VALUES(?,?,?,?)').run(readerId,origin,config.libraryId,config.apiKey)
@@ -55,8 +55,8 @@ export function registerBooks(app:FastifyInstance,origin?:string,fetcher:typeof 
   app.get('/api/v1/books',async req=>{
     const {readerId}=app.principal(req)
     const config=settings(readerId)
-    const catalog=await loadOrbitLibrary(config,fetcher)
-    return {enabled:!!origin,configured:!!config,connected:!!catalog,
+    const catalog=await loadOrbitLibrary(config,fetcher,localHttp)
+    return {httpOrigin:origin?.startsWith('http://') ? origin : undefined,enabled:!!origin,configured:!!config,connected:!!catalog,
       items:[...local(readerId).values()].map(({confirmed,meanings,...item})=>({
         ...item,meanings:meanings.size,match:catalog?.match(item.book,confirmed)??{status:'unmatched'}
       }))}
@@ -67,7 +67,7 @@ export function registerBooks(app:FastifyInstance,origin?:string,fetcher:typeof 
     const parsed=choice.safeParse(req.body)
     if(!book || !parsed.success) throw unavailable()
     const config=settings(readerId)
-    const catalog=await loadOrbitLibrary(config,fetcher)
+    const catalog=await loadOrbitLibrary(config,fetcher,localHttp)
     const result=catalog?.match(book.book,parsed.data.remoteId)
     if(result?.status!=='matched'||result.by!=='confirmation'||settings(readerId)?.apiKey!==config?.apiKey) throw unavailable()
     db.prepare('INSERT OR REPLACE INTO orbit_matches VALUES(?,?,?)').run(readerId,book.id,result.book.id)
@@ -77,7 +77,7 @@ export function registerBooks(app:FastifyInstance,origin?:string,fetcher:typeof 
     const {readerId}=app.principal(req)
     const book=local(readerId).get(req.params.id)
     if(!book) throw unavailable()
-    const catalog=await loadOrbitLibrary(settings(readerId),fetcher)
+    const catalog=await loadOrbitLibrary(settings(readerId),fetcher,localHttp)
     const result=catalog?.match(book.book,book.confirmed)
     if(result?.status!=='matched') throw unavailable()
     const cover=await catalog?.cover(result.book.id)

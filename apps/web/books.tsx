@@ -12,7 +12,7 @@ type OrbitBook = {
 }
 type Match = { status: 'unmatched' } | { status: 'ambiguous'; candidates: OrbitBook[] } | { status: 'matched'; book: OrbitBook; by: 'identifier' | 'title-author' | 'confirmation' }
 type Book = { id: string; book: { title: string; author?: string; externalId?: string }; lookups: number; meanings: number; match: Match }
-type Library = { enabled: boolean; configured: boolean; connected: boolean; items: Book[] }
+type Library = { httpOrigin?: string; enabled: boolean; configured: boolean; connected: boolean; items: Book[] }
 
 async function errorMessage(response: Response) {
   const body = await response.json().catch(() => null)
@@ -88,6 +88,7 @@ export function Books({ readerId }: { readerId: string }) {
     <h2>BookOrbit</h2>
     <p>Connect a read-only library to match books and show covers. Your API key is stored by Perigee and never displayed again.</p>
     {library && !library.enabled && <p className="notice">BookOrbit is not enabled by this Perigee server.</p>}
+    {library?.httpOrigin && <p className="notice">The connection to {library.httpOrigin} is unencrypted. Your API key and book data travel in plain text. Only connect on a trusted home network with a read-only key.</p>}
     {library?.enabled && <>
       {library.configured && <p role="status">{library.connected ? 'Connected' : 'Saved configuration could not be reached.'}</p>}
       <form onSubmit={event => void save(event)}>

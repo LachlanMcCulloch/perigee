@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 export interface OrbitConfig {
-  /** Trusted BookOrbit HTTPS origin configured by the deployment. */
+  /** Trusted BookOrbit origin configured by the deployment. */
   origin: string
   libraryId: number
   /** Use a read-only BookOrbit API key scoped upstream to this library. */
@@ -122,18 +122,24 @@ async function readBody(response: Response) {
   return Buffer.concat(chunks, length)
 }
 
+export function validOrbitOrigin(origin: string, localHttp = false): boolean {
+  const url = URL.parse(origin)
+  if (!url || url.origin !== origin) return false
+  return url.protocol === 'https:' || (localHttp && url.protocol === 'http:' &&
+    /^([a-z0-9-]+\.)+home\.arpa$/.test(url.hostname))
+}
+
 /**
  * The catalog and cover requests follow BookOrbit public source revision
  * 432432a74c60ad8ee2b0a53db5cfb01d665eaa2c. The caller owns reader-scoped
  * configuration lookup and must build a fresh snapshot after it changes.
  */
-export async function loadOrbitLibrary(config?: OrbitConfig, fetcher: typeof fetch = fetch): Promise<OrbitLibrary | null> {
+export async function loadOrbitLibrary(config?: OrbitConfig, fetcher: typeof fetch = fetch, localHttp = false): Promise<OrbitLibrary | null> {
   const validated = configSchema.safeParse(config)
   if (!validated.success) return null
   const { origin, libraryId, apiKey } = validated.data
+  if (!validOrbitOrigin(origin, localHttp)) return null
   const endpoint = new URL(origin)
-  if (endpoint.protocol !== 'https:' || endpoint.username || endpoint.password || endpoint.pathname !== '/' ||
-      endpoint.search || endpoint.hash) return null
 
   async function request(path: string, signal: AbortSignal, body?: object) {
     const response = await fetcher(new URL(path, endpoint.origin), {

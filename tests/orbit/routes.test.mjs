@@ -44,3 +44,25 @@ test('BookOrbit credentials, matches and covers never cross readers',async t=>{
   assert.equal((await call(cover)).statusCode,404)
   assert.deepEqual((await call('books')).json().items,[])
 })
+
+test('home HTTP requires explicit opt-in and stays pinned to the configured origin',async t=>{
+  const app=createApp({bootstrapToken:'fixture'})
+  t.after(()=>app.close())
+  const origin='http://books.home.arpa:8080'
+  assert.throws(()=>registerBooks(app,origin),/HTTPS/)
+  for(const bad of ['http://books.home.arpa.example.com','http://external.test','http://books.home.arpa/path','http://user@books.home.arpa']) {
+    assert.throws(()=>registerBooks(app,bad,fetch,true),/HTTPS/)
+  }
+  registerBooks(app,origin,async(url,options)=>{
+    assert.equal(url.origin,origin)
+    assert.equal(options.redirect,'error')
+    return Response.json({items:[],total:0,page:0,size:200})
+  },true)
+  const setup=await app.inject({method:'POST',url:'/api/v1/setup',payload:{username:'one',password:'fixture-password',bootstrapToken:'fixture'}})
+  const headers={cookie:setup.headers['set-cookie'].split(';')[0]}
+  const saved=await app.inject({method:'PUT',url:'/api/v1/integrations/bookorbit',headers,payload:{libraryId:7,apiKey:'synthetic'}})
+  assert.equal(saved.statusCode,204)
+  const books=(await app.inject({url:'/api/v1/books',headers})).json()
+  assert.equal(books.httpOrigin,origin)
+  assert.equal(books.connected,true)
+})

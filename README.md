@@ -39,3 +39,5 @@ After pulling new commits, restart the command. Use `bash run-local.sh` on port
 To check Fast Refresh, start dev mode in a clean disposable checkout with a
 fresh local database. Run `node tests/web/hot-reload.mjs` from another terminal.
 The test temporarily edits views.tsx and restores it. Set CHROMIUM to your browser executable.
+
+For an HTTP-only BookOrbit server on a trusted home network, use `BOOKORBIT_ALLOW_HOME_HTTP=1 BOOKORBIT_ORIGIN=http://books.home.arpa npm run dev`. Substitute your exact .home.arpa host and port. The key and book data cross the network unencrypted. Use a dedicated read-only key. HTTPS remains the default and redirects are rejected. This option does not change KOReader pairing.
