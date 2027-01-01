@@ -14,7 +14,7 @@ For the built server use `npm start -w apps/server` with a private BOOTSTRAP_TOK
 - [Container checks](docker/README.md) cover the loopback Compose configuration and disposable restart drill.
 - [Identity](apps/server/identity.md) covers local sessions, reader provisioning and explicit OIDC links. The OIDC environment variables are OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET and OIDC_REDIRECT_URI.
 - [KOReader](plugins/perigee.koplugin/README.md) requires PUBLIC_ORIGIN for personalised downloads. Use only a synthetic library until device testing and pilot approval.
-- For optional BookOrbit, set BOOKORBIT_ORIGIN to the exact trusted HTTPS origin. Under Settings → BookOrbit, paste a read-only key, choose Find libraries, select a library by name and choose Connect library. Use Change library or key to switch with the saved key or replace it. Omit the origin for standalone operation.
+- For optional BookOrbit, add a trusted server in Settings or supply a preset. Under Settings → BookOrbit, paste a read-only key, choose Find libraries, select a library by name and choose Connect library. Use Change library or key to switch with the saved key or replace it. Omit the origin for standalone operation.
 - [Backups and reminders](apps/server/backup.md) are opt-in. [WordNet terms](packages/dictionary/WORDNET-LICENSE.txt) apply to the bundled English database.
 
 ## Start contributing
@@ -40,4 +40,14 @@ To check Fast Refresh, start dev mode in a clean disposable checkout with a
 fresh local database. Run `node tests/web/hot-reload.mjs` from another terminal.
 The test temporarily edits views.tsx and restores it. Set CHROMIUM to your browser executable.
 
-For an HTTP-only BookOrbit server on a trusted home network, use `BOOKORBIT_ALLOW_HOME_HTTP=1 BOOKORBIT_ORIGIN=http://books.home.arpa npm run dev`. Substitute your exact .home.arpa host and port. The key and book data cross the network unencrypted. Use a dedicated read-only key. HTTPS remains the default and redirects are rejected. This option does not change KOReader pairing.
+## BookOrbit connections
+
+No environment variables are required. In Settings → BookOrbit, an administrator can add a server address, such as `https://books.example.com`. With existing servers, choose Manage servers. Addresses are shared across the installation. Approve only trusted BookOrbit servers. Each reader uses a private read-only key, chooses Find libraries and connects a library by name.
+
+Use Add another library to keep the current library and add another from the same or a different server. Choose Connected library to switch the shelf, covers and matches. Change library or key replaces the selected connection. Switching its library clears only that connection’s confirmed matches. Disconnect library leaves vocabulary intact.
+
+For optional presets, use `BOOKORBIT_ORIGINS=https://books.example.com,https://other.example.com`. The original `BOOKORBIT_ORIGIN` also works. Both are combined with in-app servers and duplicates are hidden. Environment presets are managed at startup. Removing a preset makes its connections unavailable until the address is approved again or the reader disconnects.
+
+For an HTTP-only .home.arpa server, explicitly accept unencrypted HTTP in the app, or use `BOOKORBIT_ALLOW_HOME_HTTP=1 BOOKORBIT_ORIGIN=http://books.home.arpa npm run dev`. The key and book data cross the network unencrypted. Use a trusted home network and dedicated read-only key. Redirects are rejected. This does not change KOReader pairing.
+
+Before upgrading, stop the writer and back up SQLite. Migration 0013 retains existing keys and confirmed matches. Older connections show a numbered label until reselected by name. To roll back, restore the matching pre-upgrade backup with the previous server version.

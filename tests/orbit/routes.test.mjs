@@ -99,3 +99,68 @@ test('discovery exposes only permitted names and IDs, saves only on confirmation
   headers.cookie=session.headers['set-cookie'].split(';')[0]
   assert.equal((await list({})).statusCode,400)
 })
+
+test('approved servers, credentials and confirmed matches stay scoped to a reader and connection',async t=>{
+  const app=createApp({bootstrapToken:'fixture'})
+  t.after(()=>app.close())
+  registerLibrary(app)
+  const first='https://one.example.test', second='https://two.example.test', home='http://books.home.arpa'
+  const calls=[]
+  registerBooks(app,first+', '+second,async(url,options)=>{
+    calls.push([url.origin, options.headers['X-Api-Key']])
+    if(url.pathname.endsWith('/cover')) return new Response(new Uint8Array([1]),{headers:{'content-type':'image/jpeg'}})
+    const libraryId=Number(url.pathname.split('/')[4])
+    return Response.json({items:[1,2].map(id=>({id,libraryId,title:'Book',authors:['Author'],isbn13:null,
+      hasCover:true,pageCount:200,readingProgress:0})),total:2,page:0,size:200})
+  })
+  const password='synthetic-pass'
+  const path='integrations/bookorbit'
+  let cookie
+  const call=(route,method='GET',payload)=>app.inject({method,url:'/api/v1/'+route,payload,headers:cookie?{cookie}:{}})
+  const setup=await call('setup','POST',{username:'first',password,bootstrapToken:'fixture'})
+  cookie=setup.headers['set-cookie'].split(';')[0]
+  assert.deepEqual((await call('books')).json().servers,[first,second])
+  assert.equal((await call(path+'/servers','POST',{origin:home})).statusCode,400)
+  assert.equal((await call(path+'/servers','POST',{origin:home,allowHttp:true})).statusCode,204)
+  await call('captures','POST',{v:1,items:items.map(item=>({...item,book:{title:'Book',author:'Author'}}))})
+  for(const [origin,libraryId,apiKey] of [[first,7,'keyA'],[home,7,'keyB'],[first,9,'keyC']]){
+    const response=await call(path,'PUT',{origin,libraryId,apiKey,name:'Library'})
+    assert.equal(response.statusCode,204)
+    assert.deepEqual(calls.at(-1),[origin,apiKey])
+  }
+  const books=await call('books')
+  assert.doesNotMatch(books.body,/key[ABC]/)
+  const {connections,items:[book]}=books.json()
+  assert.equal(connections.length,3)
+  const [a,b]=connections.map(row=>'?connection='+row.id)
+  assert.equal((await call('books/'+book.id+'/match'+a,'POST',{remoteId:1})).statusCode,204)
+  assert.equal((await call('books/'+book.id+'/cover'+a)).statusCode,200)
+  assert.equal((await call('books/'+book.id+'/cover'+b)).statusCode,404)
+  assert.deepEqual(calls.at(-1),[home,'keyB'])
+  const count=calls.length
+  assert.equal((await call(path+'/libraries','POST',{connectionId:connections[0].id,origin:second})).statusCode,400)
+  assert.equal((await call(path+'/libraries','POST',{origin:'https://unknown.test',apiKey:'keyA'})).statusCode,400)
+  assert.equal(calls.length,count)
+  assert.equal((await call(path,'DELETE')).statusCode,404)
+  assert.equal((await call(path+b,'DELETE')).statusCode,204)
+  assert.equal((await call('books'+a)).json().items[0].match.status,'matched')
+  await call('admin/readers','POST',{username:'second',password})
+  cookie=(await call('sessions','POST',{username:'second',password})).headers['set-cookie'].split(';')[0]
+  assert.equal((await call('books'+a)).statusCode,404)
+  assert.equal((await call(path+'/servers','POST',{origin:'https://new.test'})).statusCode,403)
+  assert.equal((await call(path+a,'DELETE')).statusCode,404)
+})
+
+test('an administrator can set up the first home server without environment variables',async t=>{
+  const app=createApp({bootstrapToken:'fixture'})
+  t.after(()=>app.close())
+  registerBooks(app,undefined,async()=>Response.json([{id:1,name:'Fiction'}]))
+  const setup=await app.inject({method:'POST',url:'/api/v1/setup',payload:{username:'owner',password:'synthetic-password',bootstrapToken:'fixture'}})
+  const headers={cookie:setup.headers['set-cookie'].split(';')[0]}
+  const post=(route,payload)=>app.inject({method:'POST',url:'/api/v1/integrations/bookorbit/'+route,headers,payload})
+  const origin='http://books.home.arpa'
+  assert.equal((await post('servers',{origin,allowHttp:true})).statusCode,204)
+  assert.deepEqual((await post('libraries',{origin,apiKey:'synthetic'})).json(),[{id:1,name:'Fiction'}])
+  assert.equal((await post('servers',{origin,remove:true})).statusCode,204)
+  assert.equal((await post('libraries',{origin,apiKey:'synthetic'})).statusCode,400)
+})

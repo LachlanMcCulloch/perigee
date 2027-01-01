@@ -1,5 +1,5 @@
-import {createHash} from 'node:crypto'
-import type {FastifyInstance} from 'fastify'
+import {createHash,randomUUID} from 'node:crypto'
+import type {FastifyInstance,FastifyRequest} from 'fastify'
 import {z} from 'zod'
 import type {Capture} from '@perigee/shared'
 import {discoverLibraries,loadOrbitLibrary,validOrbitOrigin,type OrbitConfig} from './orbit.ts'
@@ -7,19 +7,52 @@ import {transaction} from './database.ts'
 import {HttpError} from './identity.ts'
 
 type Book=NonNullable<Capture['book']>
-const credentials=z.strictObject({libraryId:z.int().positive(),apiKey:z.string().regex(/^[!-~]{1,512}$/).optional()})
+type Connection=OrbitConfig & {id:string,name:string}
+const credentials=z.strictObject({origin:z.string().optional(),connectionId:z.string().optional(),name:z.string().trim().min(1).max(512).optional(),libraryId:z.int().positive(),apiKey:z.string().regex(/^[!-~]{1,512}$/).optional()})
 const choice=z.strictObject({remoteId:z.int().positive()})
 function unavailable(){return new HttpError(404,'not_found','Book unavailable.')}
 export function registerBooks(app:FastifyInstance,origin?:string,fetcher:typeof fetch=fetch,localHttp=false){
   const db=app.db
-  if(origin && !validOrbitOrigin(origin,localHttp)) throw Error('Use an HTTPS BookOrbit origin or explicitly enable local HTTP for a .home.arpa host.')
-  function settings(owner:string){
-    return db.prepare('SELECT origin,library_id AS libraryId,api_key AS apiKey FROM orbit_settings WHERE reader_id=? AND origin=?')
-      .get(owner,origin??'') as OrbitConfig|undefined
+  const presets=[...new Set((origin??'').split(',').map(value=>value.trim()).filter(Boolean))]
+  if(presets.some(value=>!validOrbitOrigin(value,localHttp))) throw Error('Use an HTTPS BookOrbit origin or explicitly enable local HTTP for a .home.arpa host.')
+  const path='/api/v1/integrations/bookorbit'
+  const admin=(id:string)=>db.prepare('SELECT role FROM readers WHERE id=?').get(id)?.role==='admin'
+  function servers(){
+    return [...new Set([...presets,...db.prepare('SELECT origin FROM orbit_servers ORDER BY origin').all().map(row=>String(row.origin))])]
   }
-  function local(owner:string){
+  app.post(path+'/servers', (req,reply)=>{
+    if(!admin(app.principal(req).readerId)) throw new HttpError(403,'admin','Only administrators can manage servers.')
+    const parsed=z.strictObject({origin:z.string().max(512),allowHttp:z.boolean().optional(),remove:z.boolean().optional()}).safeParse(req.body)
+    if(!parsed.success) throw new HttpError(400,'invalid','Check the server address.')
+    const {origin,allowHttp,remove}=parsed.data
+    if(remove){
+      if(presets.includes(origin)) throw new HttpError(409,'preset','Remove this server from the environment settings.')
+      if(db.prepare('SELECT 1 FROM orbit_settings WHERE origin=?').get(origin)) throw new HttpError(409,'in_use','Disconnect all libraries on this server first.')
+      db.prepare('DELETE FROM orbit_servers WHERE origin=?').run(origin)
+    } else {
+      if(!validOrbitOrigin(origin,allowHttp)) throw new HttpError(400,'invalid','Enter an HTTPS server address without a path. HTTP requires a .home.arpa address and explicit consent.')
+      if(!presets.includes(origin)) db.prepare('INSERT OR IGNORE INTO orbit_servers VALUES(?)').run(origin)
+    }
+    return reply.code(204).send()
+  })
+  function connections(owner:string){
+    return db.prepare('SELECT id,name,origin,library_id AS libraryId,api_key AS apiKey FROM orbit_settings WHERE reader_id=? ORDER BY rowid')
+      .all(owner).map(row=>({id:String(row.id),origin:String(row.origin),name:String(row.name),apiKey:String(row.apiKey),libraryId:Number(row.libraryId)}))
+  }
+  function selected(owner:string,req:FastifyRequest){
+    const id=(req.query as {connection?:unknown}).connection
+    const rows=connections(owner)
+    if(id===undefined && rows.length<=1) return rows[0]
+    const found=rows.find(row=>row.id===id)
+    if(!found) throw unavailable()
+    return found
+  }
+  function active(config?:Connection){
+    return config && servers().includes(config.origin) ? config : undefined
+  }
+  function local(owner:string,connection?:string){
     const books=new Map<string,{id:string,book:Book,lookups:number,meanings:Set<string>,confirmed?:number}>()
-    const confirmed=new Map(db.prepare('SELECT book_key,remote_id FROM orbit_matches WHERE reader_id=?').all(owner)
+    const confirmed=new Map(db.prepare('SELECT book_key,remote_id FROM orbit_matches WHERE reader_id=? AND connection_id=?').all(owner,connection??'')
       .map(row=>[String(row.book_key),Number(row.remote_id)]))
     for(const row of db.prepare(`SELECT entity_id,payload FROM events e LEFT JOIN meaning_state s
       ON e.reader_id=s.reader_id AND e.entity_id=s.meaning_id
@@ -34,17 +67,24 @@ export function registerBooks(app:FastifyInstance,origin?:string,fetcher:typeof 
     }
     return books
   }
-  const path='/api/v1/integrations/bookorbit'
-  function keyFor(readerId:string, apiKey?:string) {
-    const key = apiKey ?? settings(readerId)?.apiKey
-    if (!key) throw new HttpError(400,'missing_key','Enter a BookOrbit API key.')
-    return key
+  function resolve(readerId:string,input:{connectionId?:string,origin?:string,apiKey?:string}){
+    const rows=connections(readerId)
+    const current=input.connectionId ? rows.find(row=>row.id===input.connectionId)
+      : !input.origin && rows.length===1 ? rows[0] : undefined
+    const allowed=servers()
+    const origin=input.origin??current?.origin??(allowed.length===1 ? allowed[0] : undefined)
+    if(!origin || !allowed.includes(origin) || (input.connectionId && !current) || (current && current.origin!==origin))
+      throw new HttpError(400,'config','Choose an approved BookOrbit server.')
+    const apiKey=input.apiKey??current?.apiKey
+    if(!apiKey) throw new HttpError(400,'missing_key','Enter a BookOrbit API key.')
+    return {origin,apiKey,current}
   }
   app.post(path+'/libraries',async req=>{
     const {readerId}=app.principal(req)
-    const input=credentials.pick({apiKey:true}).safeParse(req.body)
-    if(!origin || !input.success) throw new HttpError(400,'config','Check your BookOrbit API key.')
-    const choices=await discoverLibraries(origin,keyFor(readerId,input.data.apiKey),fetcher,localHttp)
+    const input=credentials.pick({apiKey:true,origin:true,connectionId:true}).safeParse(req.body)
+    if(!input.success) throw new HttpError(400,'config','Check your BookOrbit API key.')
+    const {origin,apiKey}=resolve(readerId,input.data)
+    const choices=await discoverLibraries(origin,apiKey,fetcher,true)
     if(choices==='denied') throw new HttpError(403,'denied','BookOrbit denied access. Check the key and its library permissions.')
     if(!choices) throw new HttpError(503,'unavailable','Could not load libraries. Check that Perigee can reach BookOrbit and try again.')
     return choices
@@ -52,54 +92,69 @@ export function registerBooks(app:FastifyInstance,origin?:string,fetcher:typeof 
   app.put(path,async(req,reply)=>{
     const {readerId}=app.principal(req)
     const input=credentials.safeParse(req.body)
-    if(!origin || !input.success) throw new HttpError(400,'config','Check BookOrbit configuration.')
-    const config={origin,libraryId:input.data.libraryId,apiKey:keyFor(readerId,input.data.apiKey)}
-    if(!await loadOrbitLibrary(config,fetcher,localHttp)) throw new HttpError(503,'disconnected','Cannot verify this library.')
-    transaction(db,()=>{
-      const current=settings(readerId)
-      if (!input.data.apiKey && current?.apiKey !== config.apiKey) {
+    if(!input.success) throw new HttpError(400,'config','Check BookOrbit configuration.')
+    const {origin,apiKey,current}=resolve(readerId,input.data)
+    const {libraryId,name}=input.data
+    if(!await loadOrbitLibrary({origin,libraryId,apiKey},fetcher,true)) throw new HttpError(503,'disconnected','Cannot verify this library.')
+    const id=transaction(db,()=>{
+      const rows=connections(readerId)
+      const previous=rows.find(row=>row.id===current?.id)
+      if(!servers().includes(origin) || (current && (previous?.apiKey!==current.apiKey || previous.libraryId!==current.libraryId)))
         throw new HttpError(409,'changed','BookOrbit settings changed. Reopen Settings and try again.')
+      const same=rows.find(row=>row.origin===origin && row.libraryId===libraryId)
+      if(same && same.id!==current?.id) throw new HttpError(409,'duplicate','This library is already connected.')
+      const label=name??same?.name??('Library '+libraryId)
+      if(current){
+        if(!same) db.prepare('DELETE FROM orbit_matches WHERE reader_id=? AND connection_id=?').run(readerId,current.id)
+        db.prepare('UPDATE orbit_settings SET api_key=?,library_id=?,name=? WHERE reader_id=? AND id=?').run(apiKey,libraryId,label,readerId,current.id)
+        return current.id
       }
-      if (current?.libraryId === config.libraryId) {
-        db.prepare('UPDATE orbit_settings SET api_key=? WHERE reader_id=?').run(config.apiKey,readerId)
-        return
-      }
-      db.prepare('DELETE FROM orbit_settings WHERE reader_id=?').run(readerId)
-      db.prepare('INSERT INTO orbit_settings VALUES(?,?,?,?)').run(readerId,origin,config.libraryId,config.apiKey)
+      const id=randomUUID()
+      db.prepare('INSERT INTO orbit_settings VALUES(?,?,?,?,?,?)').run(readerId,id,origin,libraryId,apiKey,label)
+      return id
     })
-    return reply.code(204).send()
+    return reply.header('X-BookOrbit-Connection',id).code(204).send()
   })
   app.delete(path,async(req,reply)=>{
     const {readerId}=app.principal(req)
-    db.prepare('DELETE FROM orbit_settings WHERE reader_id=?').run(readerId)
+    const config=selected(readerId,req)
+    if(config) db.prepare('DELETE FROM orbit_settings WHERE reader_id=? AND id=?').run(readerId,config.id)
     return reply.code(204).send()
   })
   app.get('/api/v1/books',async req=>{
     const {readerId}=app.principal(req)
-    const config=settings(readerId)
-    const catalog=await loadOrbitLibrary(config,fetcher,localHttp)
-    return {libraryId:config?.libraryId,httpOrigin:origin?.startsWith('http://') ? origin : undefined,enabled:!!origin,configured:!!config,connected:!!catalog,
-      items:[...local(readerId).values()].map(({confirmed,meanings,...item})=>({
+    const rows=connections(readerId)
+    const config=(req.query as {connection?:string}).connection===undefined ? rows[0] : selected(readerId,req)
+    const available=servers()
+    const catalog=await loadOrbitLibrary(active(config),fetcher,true)
+    return {servers:available,presets,admin:admin(readerId),connectionId:config?.id,
+      connections:rows.map(({id,origin,libraryId,name})=>({id,origin,libraryId,name})),
+      libraryId:config?.libraryId,httpOrigin:(config?.origin??available[0])?.startsWith('http://') ? config?.origin??available[0] : undefined,
+      enabled:!!available.length,configured:!!config,connected:!!catalog,
+      items:[...local(readerId,config?.id).values()].map(({confirmed,meanings,...item})=>({
         ...item,meanings:meanings.size,match:catalog?.match(item.book,confirmed)??{status:'unmatched'}
       }))}
   })
   app.post<{Params:{id:string}}>('/api/v1/books/:id/match',async(req,reply)=>{
     const {readerId}=app.principal(req)
-    const book=local(readerId).get(req.params.id)
+    const config=active(selected(readerId,req))
+    if(!config) throw unavailable()
+    const book=local(readerId,config.id).get(req.params.id)
     const parsed=choice.safeParse(req.body)
     if(!book || !parsed.success) throw unavailable()
-    const config=settings(readerId)
-    const catalog=await loadOrbitLibrary(config,fetcher,localHttp)
+    const catalog=await loadOrbitLibrary(config,fetcher,true)
     const result=catalog?.match(book.book,parsed.data.remoteId)
-    if(result?.status!=='matched'||result.by!=='confirmation'||settings(readerId)?.apiKey!==config?.apiKey) throw unavailable()
-    db.prepare('INSERT OR REPLACE INTO orbit_matches VALUES(?,?,?)').run(readerId,book.id,result.book.id)
+    if(result?.status!=='matched'||result.by!=='confirmation'||!connections(readerId).some(row=>row.id===config.id && row.apiKey===config.apiKey && row.libraryId===config.libraryId)) throw unavailable()
+    db.prepare('INSERT OR REPLACE INTO orbit_matches VALUES(?,?,?,?)').run(readerId,config.id,book.id,result.book.id)
     return reply.code(204).send()
   })
   app.get<{Params:{id:string}}>('/api/v1/books/:id/cover',async(req,reply)=>{
     const {readerId}=app.principal(req)
-    const book=local(readerId).get(req.params.id)
+    const config=active(selected(readerId,req))
+    if(!config) throw unavailable()
+    const book=local(readerId,config.id).get(req.params.id)
     if(!book) throw unavailable()
-    const catalog=await loadOrbitLibrary(settings(readerId),fetcher,localHttp)
+    const catalog=await loadOrbitLibrary(config,fetcher,true)
     const result=catalog?.match(book.book,book.confirmed)
     if(result?.status!=='matched') throw unavailable()
     const cover=await catalog?.cover(result.book.id)

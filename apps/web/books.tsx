@@ -1,3 +1,4 @@
+import { request, describe } from './api'
 import { BookOrbitSetup } from './bookorbit-setup'
 import { useEffect, useState } from 'react'
 
@@ -13,41 +14,78 @@ type OrbitBook = {
 }
 type Match = { status: 'unmatched' } | { status: 'ambiguous'; candidates: OrbitBook[] } | { status: 'matched'; book: OrbitBook; by: 'identifier' | 'title-author' | 'confirmation' }
 type Book = { id: string; book: { title: string; author?: string; externalId?: string }; lookups: number; meanings: number; match: Match }
-type Library = { libraryId?: number; httpOrigin?: string; enabled: boolean; configured: boolean; connected: boolean; items: Book[] }
+type Connection = { id: string; name: string; origin: string; libraryId: number }
+type Library = { connections: Connection[]; connectionId?: string; servers: string[]; presets: string[]; admin: boolean; enabled: boolean; configured: boolean; connected: boolean; items: Book[] }
 
 async function errorMessage(response: Response) {
   const body = await response.json().catch(() => null)
   return body?.message ?? body?.error?.message ?? 'The request could not be completed.'
 }
 
-function Cover({ id, title, hasCover }: { id: string; title: string; hasCover: boolean }) {
+function Cover({ id, title, hasCover, query }: { query: string; id: string; title: string; hasCover: boolean }) {
   const [failed, setFailed] = useState(false)
   return hasCover && !failed
-    ? <img src={`/api/v1/books/${encodeURIComponent(id)}/cover`} alt={`Cover of ${title}`} loading="lazy" onError={() => setFailed(true)} style={{ width: '100%', aspectRatio: '.68', objectFit: 'cover', borderRadius: 4, background: 'var(--soft)' }} />
+    ? <img src={`/api/v1/books/${encodeURIComponent(id)}/cover${query}`} alt={`Cover of ${title}`} loading="lazy" onError={() => setFailed(true)} style={{ width: '100%', aspectRatio: '.68', objectFit: 'cover', borderRadius: 4, background: 'var(--soft)' }} />
     : <div aria-label={`No cover available for ${title}`} role="img" style={{ aspectRatio: '.68', display: 'grid', placeItems: 'center', borderRadius: 4, padding: 12, textAlign: 'center', background: 'var(--soft)', border: '1px solid var(--line)', font: 'italic 16px Georgia, serif' }}>{title}</div>
 }
 
 export function Books({ readerId }: { readerId: string }) {
   const [library, setLibrary] = useState<Library | null>(null)
-  const [editing, setEditing] = useState(false)
+  const [mode, setMode] = useState<'view'|'edit'|'add'|'servers'>('view')
+  const [destination,setDestination] = useState('')
+  const [address,setAddress] = useState('')
+  const [allowHttp,setAllowHttp] = useState(false)
+  const current = library?.connections.find(row=>row.id===library.connectionId)
+  const origin = mode==='edit' ? current?.origin : destination || library?.servers[0]
+  const query = current ? '?connection='+encodeURIComponent(current.id) : ''
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
 
-  async function load() {
-    const response = await fetch('/api/v1/books')
+  async function load(id='') {
+    const response = await fetch('/api/v1/books'+(id ? '?connection='+encodeURIComponent(id) : ''),{headers:{'X-Perigee-Reader':readerId}})
     if (!response.ok) throw new Error(await errorMessage(response))
     setLibrary(await response.json() as Library)
   }
   useEffect(() => { void load().catch(error => setNotice(error instanceof Error ? error.message : 'Could not load book integration.')) }, [])
 
-  async function disconnect() {
+  function open(next: typeof mode) {
+    setNotice('')
+    setMode(next)
+    setDestination('')
+    setAddress('')
+    setAllowHttp(false)
+  }
+  async function changeServer(remove=false, value=address) {
     setBusy(true)
     setNotice('')
     try {
-      const response = await fetch('/api/v1/integrations/bookorbit', { method: 'DELETE', headers: { 'X-Perigee-Reader': readerId } })
+      const origin=value.trim().replace(/\/$/,'')
+      await request('integrations/bookorbit/servers',{origin,allowHttp,remove},readerId)
+      await load(current?.id)
+      open(remove ? 'view' : 'add')
+      if(!remove) setDestination(origin)
+    } catch(e) { setNotice(describe(e)) }
+    finally { setBusy(false) }
+  }
+  async function switchTo(id:string, connectedName?:string) {
+    setBusy(true)
+    setNotice('')
+    try {
+      await load(id)
+      if(connectedName) setNotice('Connected to '+connectedName+'.')
+    }
+    catch(e) { setNotice(e instanceof Error ? e.message : 'Could not load library.') }
+    finally { setBusy(false) }
+  }
+  async function disconnect() {
+    if(!current || !confirm('Disconnect '+current.name+' on '+current.origin+'? Its confirmed matches will be removed. Your vocabulary will stay in Perigee.')) return
+    setBusy(true)
+    setNotice('')
+    try {
+      const response = await fetch('/api/v1/integrations/bookorbit'+query, { method: 'DELETE', headers: { 'X-Perigee-Reader': readerId } })
       if (!response.ok) throw new Error(await errorMessage(response))
       await load()
-      setNotice('BookOrbit disconnected.')
+      setNotice('Library disconnected.')
     } catch (error) { setNotice(error instanceof Error ? error.message : 'Could not disconnect BookOrbit.') }
     finally { setBusy(false) }
   }
@@ -57,36 +95,59 @@ export function Books({ readerId }: { readerId: string }) {
     setBusy(true)
     setNotice('')
     try {
-      const response = await fetch(`/api/v1/books/${encodeURIComponent(book.id)}/match`, {
+      const response = await fetch(`/api/v1/books/${encodeURIComponent(book.id)}/match${query}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Perigee-Reader': readerId },
         body: JSON.stringify({ remoteId: candidate.id }),
       })
       if (!response.ok) throw new Error(await errorMessage(response))
-      await load()
+      await load(current?.id)
     } catch (error) { setNotice(error instanceof Error ? error.message : 'Could not confirm this match.') }
     finally { setBusy(false) }
   }
 
   return <section>
     <h2>BookOrbit</h2>
-    <p>Connect a read-only library to match books and show covers. Your API key is stored by Perigee and never displayed again.</p>
-    {library && !library.enabled && <p className="notice">BookOrbit is not enabled by this Perigee server.</p>}
-    {library?.httpOrigin && <p className="notice">The connection to {library.httpOrigin} is unencrypted. Your API key and book data travel in plain text. Only connect on a trusted home network with a read-only key.</p>}
-    {library?.enabled && <>
-      {library.configured && !editing ? <>
-        <p role="status">{library.connected ? 'Connected' : 'Saved configuration could not be reached.'}</p>
-        <button className="secondary" disabled={busy} onClick={()=>{setNotice(''); setEditing(true)}}>Change library or key</button>
-        <button className="link" disabled={busy} onClick={() => void disconnect()}>Disconnect BookOrbit</button>
-      </> : <BookOrbitSetup readerId={readerId} currentId={library.libraryId}
-        onCancel={editing ? ()=>setEditing(false) : undefined}
-        onConnected={name=>{
-          setEditing(false)
-          setNotice('Connected to '+name+'.')
-          void load().catch(()=>setNotice('Library saved. Reopen BookOrbit to refresh your books.'))
-        }}/>}
-    </>}
+    {library && (mode==='servers' || (!library.enabled && !current && library.admin) ? <>
+      <h3>BookOrbit servers</h3>
+      <p>Server addresses are available to all readers. Each reader connects with their own key.</p>
+      {library.servers.map(server=><div className="spread" key={server}>
+        <span>{server}</span>
+        {library.presets.includes(server) ? <small>Environment</small> :
+          <button disabled={busy} className="link" onClick={()=>void changeServer(true,server)}>Remove</button>}
+      </div>)}
+      <form onSubmit={e=>{e.preventDefault(); void changeServer()}}>
+        <label>Server address<input type="url" required placeholder="https://books.example.com" value={address}
+          onChange={e=>{setAddress(e.target.value);setAllowHttp(false);setNotice('')}}/></label>
+        {address.startsWith('http:') && <label><span><input type="checkbox" required checked={allowHttp} onChange={e=>setAllowHttp(e.target.checked)}/> Allow unencrypted HTTP for this trusted .home.arpa server</span>
+          <small>API keys and book data will travel in plain text.</small></label>}
+        <button className="primary" disabled={busy}>Add server</button>
+        {(library.enabled || current) && <button type="button" className="link" disabled={busy} onClick={()=>open('view')}>Done</button>}
+      </form>
+    </> : mode==='view' && current ? <>
+      <label>Connected library<select value={current.id} disabled={busy} onChange={e=>void switchTo(e.target.value)}>
+        {library.connections.map(row=><option key={row.id} value={row.id}>{row.name} · {new URL(row.origin).host}</option>)}
+      </select></label>
+      <p role="status">{library.connected ? 'Connected' : 'Unavailable'} · {current.origin}</p>
+      {library.enabled && <button className="secondary" disabled={busy} onClick={()=>open('add')}>Add another library</button>}
+      {library.servers.includes(current.origin) && <button className="link" disabled={busy} onClick={()=>open('edit')}>Change library or key</button>}
+      <button className="link" disabled={busy} onClick={()=>void disconnect()}>Disconnect library</button>
+      {library.admin && <button className="setting-row" disabled={busy} onClick={()=>open('servers')}>Manage servers <span aria-hidden="true">›</span></button>}
+    </> : library.enabled && origin ? <>
+      {mode==='edit' ? <p>{origin}</p> : <label>BookOrbit server<select value={origin} onChange={e=>setDestination(e.target.value)}>
+        {library.servers.map(server=><option key={server}>{server}</option>)}
+      </select></label>}
+      {origin.startsWith('http://') && <p className="notice">HTTP sends your API key and book data in plain text. Use a read-only key on a trusted home network.</p>}
+      <BookOrbitSetup key={origin} readerId={readerId} origin={origin}
+        connectionId={mode==='edit' ? current?.id : undefined} currentId={mode==='edit' ? current?.libraryId : undefined}
+        onCancel={current ? ()=>open('view') : undefined}
+        onConnected={(name,id)=>{
+          open('view')
+          void switchTo(id,name)
+        }}/>
+      {library.admin && <button className="link" onClick={()=>open('servers')}>Manage servers</button>}
+    </> : <p>Ask an administrator to add a BookOrbit server.</p>)}
     {notice && <p role="status">{notice}</p>}
-    {library?.items.length ? <>
+    {mode==='view' && (current || !library?.admin) && (library?.items.length ? <>
       <h3>Books in your Perigee library</h3>
       <p>{library.items.length} books · {library.items.reduce((sum, item) => sum + item.lookups, 0)} lookups · {library.items.reduce((sum, item) => sum + item.meanings, 0)} meanings</p>
       <div className="shelf">
@@ -95,8 +156,8 @@ export function Books({ readerId }: { readerId: string }) {
           const remote = match.status === 'matched' ? match.book : null
           const choices = match.status === 'ambiguous' ? match.candidates : []
           return <article key={item.id}>
-            {remote ? <a href={remote.deepLink} target="_blank" rel="noreferrer"><Cover id={item.id} title={remote.title ?? item.book.title} hasCover={remote.hasCover} /></a>
-              : <Cover id={item.id} title={item.book.title} hasCover={false} />}
+            {remote ? <a href={remote.deepLink} target="_blank" rel="noreferrer"><Cover key={query} query={query} id={item.id} title={remote.title ?? item.book.title} hasCover={remote.hasCover} /></a>
+              : <Cover key={query} query={query} id={item.id} title={item.book.title} hasCover={false} />}
             <strong>{item.book.title}</strong>
             {item.book.author && <small>{item.book.author}</small>}
             <small>{item.lookups} lookups · {item.meanings} meanings</small>
@@ -106,6 +167,6 @@ export function Books({ readerId }: { readerId: string }) {
           </article>
         })}
       </div>
-    </> : library && <p>No books have been captured yet.</p>}
+    </> : library && <p>No books have been captured yet.</p>)}
   </section>
 }

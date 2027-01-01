@@ -5,11 +5,13 @@ type Choice = { id: number; name: string }
 type Props = {
   readerId: string
   currentId?: number
-  onConnected: (name: string) => void
+  connectionId?: string
+  origin: string
+  onConnected: (name: string, id: string) => void
   onCancel?: () => void
 }
 
-export function BookOrbitSetup({readerId,currentId,onConnected,onCancel}: Props) {
+export function BookOrbitSetup({readerId,currentId,connectionId,origin,onConnected,onCancel}: Props) {
   const [key,setKey] = useState('')
   const [choices,setChoices] = useState<Choice[]>()
   const [selection,setSelection] = useState('')
@@ -24,7 +26,7 @@ export function BookOrbitSetup({readerId,currentId,onConnected,onCancel}: Props)
     if (busy) return
     setBusy(true)
     setError('')
-    const credentials = key.trim() ? {apiKey:key.trim()} : {}
+    const credentials = {origin,connectionId,apiKey:key.trim() || undefined}
     try {
       if (!choices) {
         const list = await request<Choice[]>(path+'/libraries',credentials,readerId)
@@ -39,7 +41,7 @@ export function BookOrbitSetup({readerId,currentId,onConnected,onCancel}: Props)
       if (!selected) return
       const response = await fetch('/api/v1/'+path,{
         method:'PUT', headers:{'Content-Type':'application/json','X-Perigee-Reader':readerId},
-        body:JSON.stringify({...credentials,libraryId:selected.id}),
+        body:JSON.stringify({...credentials,libraryId:selected.id,name:selected.name}),
       })
       if (!response.ok) {
         const body = await response.json().catch(()=>null)
@@ -47,7 +49,7 @@ export function BookOrbitSetup({readerId,currentId,onConnected,onCancel}: Props)
         return
       }
       setKey('')
-      onConnected(selected.name)
+      onConnected(selected.name,response.headers.get('X-BookOrbit-Connection') ?? '')
     } catch (e) { setError(describe(e)) }
     finally { setBusy(false) }
   }

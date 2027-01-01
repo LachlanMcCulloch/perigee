@@ -31,7 +31,7 @@ maintenance(app,process.env.DATABASE_PATH??"perigee.sqlite",process.env.BACKUP_D
 registerImports(app)
 registerGrouping(app)
 registerChanges(app)
-registerBooks(app,process.env.BOOKORBIT_ORIGIN,fetch,process.env.BOOKORBIT_ALLOW_HOME_HTTP === '1')
+registerBooks(app,[process.env.BOOKORBIT_ORIGIN,process.env.BOOKORBIT_ORIGINS].filter(Boolean).join(','),fetch,process.env.BOOKORBIT_ALLOW_HOME_HTTP === '1')
 registerPortability(app)
 registerPlugin(app,process.env.PUBLIC_ORIGIN)
 app.get('/wordnet-license',async (_,reply)=>reply.type('text/plain').send(readFileSync(new URL('../../packages/dictionary/WORDNET-LICENSE.txt',import.meta.url))))
