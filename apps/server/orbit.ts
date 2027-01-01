@@ -28,7 +28,7 @@ export interface OrbitBook {
 export type OrbitMatch =
   | { status: 'unmatched' }
   | { status: 'ambiguous'; candidates: readonly OrbitBook[] }
-  | { status: 'matched'; book: OrbitBook; by: 'identifier' | 'title-author' | 'confirmation' }
+  | { status: 'matched'; book: OrbitBook; by: 'identifier' | 'title-author' | 'title' | 'confirmation' }
 
 export interface OrbitCover {
   contentType: string
@@ -36,6 +36,7 @@ export interface OrbitCover {
 }
 
 export interface OrbitLibrary {
+  readonly count: number
   match(local: LocalOrbitBook, confirmedBookId?: number): OrbitMatch
   cover(bookId: number): Promise<OrbitCover | null>
 }
@@ -84,10 +85,10 @@ export function matchOrbitBook(local: LocalOrbitBook, books: readonly OrbitBook[
   )
   const title = normalizeName(local.title)
   const author = normalizeName(local.author ?? '')
-  const by = identifiers.length ? 'identifier' : 'title-author'
+  const by = identifiers.length ? 'identifier' : author ? 'title-author' : 'title'
   const candidates = identifiers.length ? identifiers : books.filter(book =>
-    title && author && book.title && normalizeName(book.title) === title &&
-    (book.authors.some(name => normalizeName(name) === author) || normalizeName(book.authors.join(', ')) === author)
+    title && book.title && normalizeName(book.title) === title &&
+    (!author || book.authors.some(name => normalizeName(name) === author) || normalizeName(book.authors.join(', ')) === author)
   )
   if (candidates.length === 0) return { status: 'unmatched' }
   if (candidates.length === 1) return { status: 'matched', book: candidates[0], by }
@@ -153,7 +154,7 @@ export async function discoverLibraries(origin: string, apiKey: string, fetcher:
  * 432432a74c60ad8ee2b0a53db5cfb01d665eaa2c. The caller owns reader-scoped
  * configuration lookup and must build a fresh snapshot after it changes.
  */
-export async function loadOrbitLibrary(config?: OrbitConfig, fetcher: typeof fetch = fetch, localHttp = false): Promise<OrbitLibrary | null> {
+export async function loadOrbitLibrary(config?: OrbitConfig, fetcher: typeof fetch = fetch, localHttp = false, onFailure?: (status: number) => void): Promise<OrbitLibrary | null> {
   const validated = configSchema.safeParse(config)
   if (!validated.success) return null
   const { origin, libraryId, apiKey } = validated.data
@@ -169,6 +170,7 @@ export async function loadOrbitLibrary(config?: OrbitConfig, fetcher: typeof fet
       signal
     })
     if (response.ok) return response
+    onFailure?.(response.status)
     await response.body?.cancel()
     return null
   }
@@ -203,6 +205,7 @@ export async function loadOrbitLibrary(config?: OrbitConfig, fetcher: typeof fet
 
   const catalog = [...books.values()]
   return {
+    count: catalog.length,
     match: (local, confirmedBookId) => matchOrbitBook(local, catalog, confirmedBookId),
     async cover(bookId) {
       if (!books.get(bookId)?.hasCover) return null

@@ -126,10 +126,17 @@ export function registerBooks(app:FastifyInstance,origin?:string,fetcher:typeof 
     const rows=connections(readerId)
     const config=(req.query as {connection?:string}).connection===undefined ? rows[0] : selected(readerId,req)
     const available=servers()
-    const catalog=await loadOrbitLibrary(active(config),fetcher,true)
+    const approved=active(config)
+    let failure='Check the server address and network, then try again.'
+    const catalog=await loadOrbitLibrary(approved,fetcher,true,status=>{
+      if(status===401 || status===403) failure='Check the API key and its permission to read this library.'
+      else if(status===404) failure='Check that the selected library still exists.'
+      else failure='BookOrbit returned HTTP '+status+'. Try again later.'
+    })
     return {servers:available,presets,admin:admin(readerId),connectionId:config?.id,
       connections:rows.map(({id,origin,libraryId,name})=>({id,origin,libraryId,name})),
       libraryId:config?.libraryId,httpOrigin:(config?.origin??available[0])?.startsWith('http://') ? config?.origin??available[0] : undefined,
+      bookCount:catalog?.count,connectionError:config && !catalog ? (approved ? failure : 'Ask an administrator to enable this server.') : undefined,
       enabled:!!available.length,configured:!!config,connected:!!catalog,
       items:[...local(readerId,config?.id).values()].map(({confirmed,meanings,...item})=>({
         ...item,meanings:meanings.size,match:catalog?.match(item.book,confirmed)??{status:'unmatched'}

@@ -485,7 +485,7 @@ function App() {
             v:1,id:crypto.randomUUID(),type:'undo',entityId:latest.entityId,baseRevision:0,
             occurredAt:new Date().toISOString(),payload:{eventId:latest.id}
           })}>Undo last rating for {latestWord.lemma}</button>}</section>
-        : page === 'Capture' ? <CaptureForm readerId={library.readerId} saved={async () => { await refresh(); go('Library'); setBook(''); setQuery(''); setNotice('Word saved.') }} />
+        : page === 'Capture' ? <CaptureForm readerId={library.readerId} saved={async () => { await refresh(); go('Library'); applyFilter(); setSelected(''); setNotice('Word saved.') }} />
         : <Settings key={library.readerId} readerId={library.readerId} refresh={refresh} signOut={
           <button className="secondary sign-out" onClick={logout} disabled={signingOut || pendingCount > 0}>{signingOut ? 'Signing out…' : 'Sign out'}</button>
         }>

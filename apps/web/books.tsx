@@ -12,10 +12,10 @@ type OrbitBook = {
   readingProgress: number | null
   deepLink: string
 }
-type Match = { status: 'unmatched' } | { status: 'ambiguous'; candidates: OrbitBook[] } | { status: 'matched'; book: OrbitBook; by: 'identifier' | 'title-author' | 'confirmation' }
+type Match = { status: 'unmatched' } | { status: 'ambiguous'; candidates: OrbitBook[] } | { status: 'matched'; book: OrbitBook; by: 'identifier' | 'title-author' | 'title' | 'confirmation' }
 type Book = { id: string; book: { title: string; author?: string; externalId?: string }; lookups: number; meanings: number; match: Match }
 type Connection = { id: string; name: string; origin: string; libraryId: number }
-type Library = { connections: Connection[]; connectionId?: string; servers: string[]; presets: string[]; admin: boolean; enabled: boolean; configured: boolean; connected: boolean; items: Book[] }
+type Library = { bookCount?: number; connectionError?: string; connections: Connection[]; connectionId?: string; servers: string[]; presets: string[]; admin: boolean; enabled: boolean; configured: boolean; connected: boolean; items: Book[] }
 
 async function errorMessage(response: Response) {
   const body = await response.json().catch(() => null)
@@ -39,17 +39,36 @@ export function Books({ readerId }: { readerId: string }) {
   const origin = mode==='edit' ? current?.origin : destination || library?.servers[0]
   const query = current ? '?connection='+encodeURIComponent(current.id) : ''
   const [busy, setBusy] = useState(false)
+  const [testResult,setTestResult] = useState('')
   const [notice, setNotice] = useState('')
 
   async function load(id='') {
     const response = await fetch('/api/v1/books'+(id ? '?connection='+encodeURIComponent(id) : ''),{headers:{'X-Perigee-Reader':readerId}})
     if (!response.ok) throw new Error(await errorMessage(response))
-    setLibrary(await response.json() as Library)
+    const next=await response.json() as Library
+    setLibrary(next)
+    return next
   }
   useEffect(() => { void load().catch(error => setNotice(error instanceof Error ? error.message : 'Could not load book integration.')) }, [])
 
+  async function testConnection() {
+    if(!current || busy) return
+    setBusy(true)
+    setNotice('')
+    setTestResult('Testing connection…')
+    try {
+      const result=await load(current.id)
+      setTestResult(result.connected
+        ? 'Connection successful. '+current.name+' · '+result.bookCount+' '+(result.bookCount===1 ? 'book' : 'books')+' available.'
+        : 'Connection failed. '+result.connectionError)
+    } catch(e) {
+      setTestResult('Connection test failed. '+describe(e))
+    } finally { setBusy(false) }
+  }
+
   function open(next: typeof mode) {
     setNotice('')
+    setTestResult('')
     setMode(next)
     setDestination('')
     setAddress('')
@@ -68,6 +87,7 @@ export function Books({ readerId }: { readerId: string }) {
     finally { setBusy(false) }
   }
   async function switchTo(id:string, connectedName?:string) {
+    setTestResult('')
     setBusy(true)
     setNotice('')
     try {
@@ -79,6 +99,7 @@ export function Books({ readerId }: { readerId: string }) {
   }
   async function disconnect() {
     if(!current || !confirm('Disconnect '+current.name+' on '+current.origin+'? Its confirmed matches will be removed. Your vocabulary will stay in Perigee.')) return
+    setTestResult('')
     setBusy(true)
     setNotice('')
     try {
@@ -128,6 +149,8 @@ export function Books({ readerId }: { readerId: string }) {
         {library.connections.map(row=><option key={row.id} value={row.id}>{row.name} · {new URL(row.origin).host}</option>)}
       </select></label>
       <p role="status">{library.connected ? 'Connected' : 'Unavailable'} · {current.origin}</p>
+      <button className="link" disabled={busy} onClick={()=>void testConnection()}>Test connection</button>
+      {testResult && <p className="notice" role="status">{testResult}</p>}
       {library.enabled && <button className="secondary" disabled={busy} onClick={()=>open('add')}>Add another library</button>}
       {library.servers.includes(current.origin) && <button className="link" disabled={busy} onClick={()=>open('edit')}>Change library or key</button>}
       <button className="link" disabled={busy} onClick={()=>void disconnect()}>Disconnect library</button>
@@ -160,8 +183,8 @@ export function Books({ readerId }: { readerId: string }) {
               : <Cover key={query} query={query} id={item.id} title={item.book.title} hasCover={false} />}
             <strong>{item.book.title}</strong>
             {item.book.author && <small>{item.book.author}</small>}
-            <small>{item.lookups} lookups · {item.meanings} meanings</small>
-            {remote ? <p><a href={remote.deepLink} target="_blank" rel="noreferrer">{remote.title ?? 'Open matched book'}</a></p>
+            <small>{item.lookups} {item.lookups===1 ? 'lookup' : 'lookups'} · {item.meanings} {item.meanings===1 ? 'meaning' : 'meanings'}</small>
+            {remote ? <p><a href={remote.deepLink} target="_blank" rel="noreferrer">{remote.title ?? 'Open matched book'}</a>{remote.authors.length > 0 && <small>{remote.authors.join(', ')}</small>}</p>
               : choices.length ? <><p>Several BookOrbit books match. Confirm the right one:</p>{choices.map(candidate => <button className="link" key={candidate.id} disabled={busy} onClick={() => void confirmMatch(item, candidate)}>{candidate.title ?? 'Untitled'} · {candidate.authors.join(', ') || 'Unknown author'}</button>)}</>
                 : <small>{library.connected ? 'No match found' : 'BookOrbit unavailable'}</small>}
           </article>

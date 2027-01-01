@@ -33,7 +33,10 @@ test('walks only the configured library and matches identifiers before names', a
   assert.equal(library.match(local, 3).status, 'ambiguous')
   assert.equal(library.match(local, 2).by, 'confirmation')
   assert.equal(library.match(local, 2).book.id, 2)
-  assert.equal(library.match({ title: local.title }).status, 'unmatched')
+  assert.equal(library.match({ title: local.title }).status, 'ambiguous')
+  assert.equal(library.match({ title: local.title }, 2).by, 'confirmation')
+  assert.equal(library.match({ title: ' different TITLE ' }).by, 'title')
+  assert.equal(library.match({ title: 'Different Title', author: 'Other' }).status, 'unmatched')
 
   for (const externalId of ['bookorbit-3', '978-0-306-40615-7']) {
     const match = library.match({ ...local, externalId }, 2)
