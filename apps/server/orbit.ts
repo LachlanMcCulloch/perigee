@@ -129,6 +129,25 @@ export function validOrbitOrigin(origin: string, localHttp = false): boolean {
     /^([a-z0-9-]+\.)+home\.arpa$/.test(url.hostname))
 }
 
+const libraryChoices = z.array(z.object({ id: z.int().positive(), name: z.string().trim().min(1) }))
+
+export async function discoverLibraries(origin: string, apiKey: string, fetcher: typeof fetch, localHttp: boolean) {
+  if (!validOrbitOrigin(origin, localHttp)) return null
+  try {
+    const response = await fetcher(new URL('/api/v1/libraries', origin), {
+      headers: { 'X-Api-Key': apiKey }, redirect: 'error', signal: AbortSignal.timeout(timeoutMs),
+    })
+    if (!response.ok) {
+      await response.body?.cancel()
+      return [401,403].includes(response.status) ? 'denied' : null
+    }
+    const bytes = await readBody(response)
+    if (!bytes) return null
+    // Strip upstream folder paths and other metadata before returning choices.
+    return libraryChoices.parse(JSON.parse(bytes.toString('utf8'))).sort((a,b)=>a.name.localeCompare(b.name))
+  } catch { return null }
+}
+
 /**
  * The catalog and cover requests follow BookOrbit public source revision
  * 432432a74c60ad8ee2b0a53db5cfb01d665eaa2c. The caller owns reader-scoped

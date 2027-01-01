@@ -14,7 +14,7 @@ For the built server use `npm start -w apps/server` with a private BOOTSTRAP_TOK
 - [Container checks](docker/README.md) cover the loopback Compose configuration and disposable restart drill.
 - [Identity](apps/server/identity.md) covers local sessions, reader provisioning and explicit OIDC links. The OIDC environment variables are OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET and OIDC_REDIRECT_URI.
 - [KOReader](plugins/perigee.koplugin/README.md) requires PUBLIC_ORIGIN for personalised downloads. Use only a synthetic library until device testing and pilot approval.
-- For optional BookOrbit, set BOOKORBIT_ORIGIN to the exact trusted HTTPS origin. Each reader enters their own library ID and read-only key in Settings. Omit the origin for standalone operation.
+- For optional BookOrbit, set BOOKORBIT_ORIGIN to the exact trusted HTTPS origin. Under Settings → BookOrbit, paste a read-only key, choose Find libraries, select a library by name and choose Connect library. Use Change library or key to switch with the saved key or replace it. Omit the origin for standalone operation.
 - [Backups and reminders](apps/server/backup.md) are opt-in. [WordNet terms](packages/dictionary/WORDNET-LICENSE.txt) apply to the bundled English database.
 
 ## Start contributing

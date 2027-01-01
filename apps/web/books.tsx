@@ -1,3 +1,4 @@
+import { BookOrbitSetup } from './bookorbit-setup'
 import { useEffect, useState } from 'react'
 
 type OrbitBook = {
@@ -12,7 +13,7 @@ type OrbitBook = {
 }
 type Match = { status: 'unmatched' } | { status: 'ambiguous'; candidates: OrbitBook[] } | { status: 'matched'; book: OrbitBook; by: 'identifier' | 'title-author' | 'confirmation' }
 type Book = { id: string; book: { title: string; author?: string; externalId?: string }; lookups: number; meanings: number; match: Match }
-type Library = { httpOrigin?: string; enabled: boolean; configured: boolean; connected: boolean; items: Book[] }
+type Library = { libraryId?: number; httpOrigin?: string; enabled: boolean; configured: boolean; connected: boolean; items: Book[] }
 
 async function errorMessage(response: Response) {
   const body = await response.json().catch(() => null)
@@ -28,8 +29,7 @@ function Cover({ id, title, hasCover }: { id: string; title: string; hasCover: b
 
 export function Books({ readerId }: { readerId: string }) {
   const [library, setLibrary] = useState<Library | null>(null)
-  const [libraryId, setLibraryId] = useState('')
-  const [apiKey, setApiKey] = useState('')
+  const [editing, setEditing] = useState(false)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
 
@@ -39,23 +39,6 @@ export function Books({ readerId }: { readerId: string }) {
     setLibrary(await response.json() as Library)
   }
   useEffect(() => { void load().catch(error => setNotice(error instanceof Error ? error.message : 'Could not load book integration.')) }, [])
-
-  async function save(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setBusy(true)
-    setNotice('')
-    try {
-      const response = await fetch('/api/v1/integrations/bookorbit', {
-        method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Perigee-Reader': readerId },
-        body: JSON.stringify({ libraryId: Number(libraryId), apiKey }),
-      })
-      if (!response.ok) throw new Error(await errorMessage(response))
-      setApiKey('')
-      await load()
-      setNotice('BookOrbit library connected.')
-    } catch (error) { setNotice(error instanceof Error ? error.message : 'Could not connect BookOrbit.') }
-    finally { setBusy(false) }
-  }
 
   async function disconnect() {
     setBusy(true)
@@ -90,14 +73,19 @@ export function Books({ readerId }: { readerId: string }) {
     {library && !library.enabled && <p className="notice">BookOrbit is not enabled by this Perigee server.</p>}
     {library?.httpOrigin && <p className="notice">The connection to {library.httpOrigin} is unencrypted. Your API key and book data travel in plain text. Only connect on a trusted home network with a read-only key.</p>}
     {library?.enabled && <>
-      {library.configured && <p role="status">{library.connected ? 'Connected' : 'Saved configuration could not be reached.'}</p>}
-      <form onSubmit={event => void save(event)}>
-        <label>BookOrbit library ID<input type="number" min="1" step="1" required value={libraryId} onChange={event => setLibraryId(event.target.value)} /></label>
-        <label>Read-only API key<input type="password" required autoComplete="new-password" value={apiKey} onChange={event => setApiKey(event.target.value)} /></label>
-        <button className="secondary" disabled={busy}>{busy ? 'Saving…' : 'Connect library'}</button>
-      </form>
-      {library.configured && <button className="link" disabled={busy} onClick={() => void disconnect()}>Disconnect BookOrbit</button>}
+      {library.configured && !editing ? <>
+        <p role="status">{library.connected ? 'Connected' : 'Saved configuration could not be reached.'}</p>
+        <button className="secondary" disabled={busy} onClick={()=>{setNotice(''); setEditing(true)}}>Change library or key</button>
+        <button className="link" disabled={busy} onClick={() => void disconnect()}>Disconnect BookOrbit</button>
+      </> : <BookOrbitSetup readerId={readerId} currentId={library.libraryId}
+        onCancel={editing ? ()=>setEditing(false) : undefined}
+        onConnected={name=>{
+          setEditing(false)
+          setNotice('Connected to '+name+'.')
+          void load().catch(()=>setNotice('Library saved. Reopen BookOrbit to refresh your books.'))
+        }}/>}
     </>}
+    {notice && <p role="status">{notice}</p>}
     {library?.items.length ? <>
       <h3>Books in your Perigee library</h3>
       <p>{library.items.length} books · {library.items.reduce((sum, item) => sum + item.lookups, 0)} lookups · {library.items.reduce((sum, item) => sum + item.meanings, 0)} meanings</p>
@@ -119,6 +107,5 @@ export function Books({ readerId }: { readerId: string }) {
         })}
       </div>
     </> : library && <p>No books have been captured yet.</p>}
-    {notice && <p role="status">{notice}</p>}
   </section>
 }
