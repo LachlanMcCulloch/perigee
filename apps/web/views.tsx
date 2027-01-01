@@ -1,3 +1,4 @@
+import { BookSource, CoverArt, bookKey, type sourceBooks } from './sources'
 import { BulkCapture } from './bulk'
 import { activity } from '../../packages/scheduling/activity.ts'
 import { authIssue, FieldError } from './validation'
@@ -208,7 +209,7 @@ export function CaptureForm({ saved,readerId }: { readerId:string; saved: () => 
 
 export function WordRows({ items, select, selected }: { items: Entry[]; select: (id: string) => void; selected?: string }) {
   return items.map(item => <button key={item.id} onClick={() => select(item.id)} className={'word-row' + (item.id === selected ? ' selected' : '')} aria-current={item.id === selected || undefined}>
-    <span>{item.lemma}</span><small>{item.capture.book?.title ?? (item.capture.source === 'manual' ? 'Manual entry' : '')}　›</small>
+    {item.capture.book && <CoverArt mini book={item.capture.book}/>}<span className="row-term">{item.lemma}</span><small>{item.capture.book?.title ?? (item.capture.source === 'manual' ? 'Manual entry' : '')}　›</small>
   </button>)
 }
 
@@ -218,7 +219,7 @@ export function WordDetails({ item, practice }: { item: Entry; practice: () => v
     {item.partOfSpeech && <span className="eyebrow">{item.partOfSpeech}</span>}
     <p className="definition">{item.definition || 'No definition available.'}</p>
     <Passage entry={item} />
-    {item.capture.book && <cite>{item.capture.book.title}</cite>}
+    <BookSource book={item.capture.book} link/>
     <button className="secondary" onClick={practice}>Practise this word →</button>
   </section>
 }
@@ -236,15 +237,16 @@ export function Heatmap({ library, annual=false }: { library: Library, annual?:b
   </>
 }
 
-export function Dashboard({ library, start, browse, select, books, filter, showActivity }: {
+export function Dashboard({ library, start, browse, select, shelf, practiseBook, showActivity }: {
   library: Library
   start: () => void
   browse: () => void
   select: (id: string) => void
-  books: string[]
-  filter: (book: string) => void
+  shelf: ReturnType<typeof sourceBooks>
+  practiseBook: (entries: Entry[]) => void
   showActivity: () => void
 }) {
+  const [expanded, setExpanded] = useState(false)
   const hour = new Date().getHours()
   return <>
     <span className="eyebrow">Today</span>
@@ -269,8 +271,15 @@ export function Dashboard({ library, start, browse, select, books, filter, showA
       </dl>
     </div>
     <div className="lower">
-      <section><div className="spread"><h2 className="eyebrow">From your books</h2><button className="link" onClick={browse}>Browse library　›</button></div>
-        {books.length ? <div className="shelf">{books.slice(0, 3).map(book => <button key={book} onClick={() => filter(book)}><span className="cover">{book}</span><small>{library.items.filter(item => item.capture.book?.title === book).length} words</small></button>)}</div> : <p>Save a word with a book title to start your bookshelf.</p>}
+      <section><div className="spread"><h2 className="eyebrow">From your books</h2>
+          {shelf.length > 3
+            ? <button className="link" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{expanded ? 'Show fewer' : 'All books (' + shelf.length + ')'}</button>
+            : <button className="link" onClick={browse}>Browse library　›</button>}</div>
+        {shelf.length ? <div className="shelf">{(expanded ? shelf : shelf.slice(0,3)).map(({book,entries}) =>
+          <button key={bookKey(book)} aria-label={'Practise words from '+book.title+(book.author?' by '+book.author:'')} onClick={()=>practiseBook(entries)}>
+            <CoverArt book={book}/>
+            <small>{entries.length} {entries.length===1?'word':'words'}</small>
+          </button>)}</div> : <p>Save a word with a book title to start your bookshelf.</p>}
       </section>
       <section><div className="spread"><h2 className="eyebrow">Learning activity</h2><button className="link" onClick={showActivity}>View activity　›</button></div><Heatmap library={library} /></section>
     </div>

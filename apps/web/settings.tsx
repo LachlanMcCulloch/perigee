@@ -1,9 +1,11 @@
-import { useEffect, useState, type ReactNode, type FormEvent } from 'react'
+import { lazy, Suspense, useEffect, useState, type ReactNode, type FormEvent } from 'react'
 import { request, describe } from './api'
-import { Books } from './books'
+
 import { Notifications } from './notifications'
 import { Devices } from './devices'
 import { Transfer } from './transfer'
+
+const Books = lazy(()=>import('./books').then(module=>({default:module.Books})))
 
 type Profile = { id: string; username: string; role: 'admin' | 'reader' }
 type Account = Profile & { disabled: number }
@@ -103,7 +105,7 @@ export function Settings({readerId,refresh,children,signOut}:{readerId:string; r
   const panels:Record<string,ReactNode> = {
     'Reading devices': <Devices/>,
     Notifications: <Notifications readerId={readerId}/>,
-    BookOrbit: <Books readerId={readerId}/>,
+    BookOrbit: <Suspense fallback={<p role="status">Loading BookOrbit…</p>}><Books readerId={readerId}/></Suspense>,
     'Import, export and restore': <Transfer refresh={refresh} readerId={readerId}/>,
     ...(profile?.role==='admin' ? {'Manage accounts': <Accounts readerId={readerId}/>} : {}),
   }

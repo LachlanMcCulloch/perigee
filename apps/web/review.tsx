@@ -1,3 +1,4 @@
+import { BookSource, CoverArt, sourceBooks, bookKey } from './sources'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
 import type { Entry } from './api'
@@ -14,6 +15,7 @@ export function Passage({ entry }: { entry: Entry }) {
 }
 
 interface ReviewProps {
+  backLabel: string
   entries: Entry[]
   step: number
   previous: Rating | undefined
@@ -27,7 +29,7 @@ interface ReviewProps {
   practice: boolean
 }
 
-export function Review({ entries, step, previous, leave, rate, undo, next, today, goal, more, practice }: ReviewProps) {
+export function Review({ backLabel, entries, step, previous, leave, rate, undo, next, today, goal, more, practice }: ReviewProps) {
   const entry = entries[step]
   const [face, setFace] = useState<'prompt' | 'answer'>( 'prompt')
   const [hint, setHint] = useState(false)
@@ -190,10 +192,11 @@ export function Review({ entries, step, previous, leave, rate, undo, next, today
     else cancel()
   }
 
+  const revisited = entry ? [] : sourceBooks(entries)
   const hasContext = entry?.capture.context && Boolean(entry.capture.context.before || entry.capture.context.after)
   return <div className="review" ref={stage} tabIndex={-1}>
     <div className="session-head">
-      <button onClick={leave}>‹　{practice ? 'Word' : 'Today'}</button>
+      <button onClick={leave}>‹　{backLabel}</button>
       {practice ? <span className="eyebrow">Free practice</span> : <div className="steps">
         {entries.map((word, index) => <i key={word.id} aria-hidden="true" className={index < step ? 'done' : index === step ? 'now' : ''} />)}
         <span>{Math.min(step + 1, entries.length)} of {entries.length}</span>
@@ -212,13 +215,13 @@ export function Review({ entries, step, previous, leave, rate, undo, next, today
               <p className="recall desktop-review">What does this word mean?</p>
             </div>
             <button className="mobile-reveal" onClick={reveal}>Tap to reveal</button>
-            {hasContext && <div className="hint-guard">
+            {(hasContext || entry.capture.book) && <div className="hint-guard">
               <button className="context-toggle" aria-expanded={hint} onClick={() => setHint(!hint)}>
                 <Icon name="library" />
-                <span>{hint ? 'Hide context' : 'Show context'}{entry.capture.book && <em>{entry.capture.book.title}</em>}</span>
+                <span>{hint ? 'Hide' : 'Show'} {entry.capture.book ? 'book hint' : 'context'}</span>
                 <span className="chevron"><Icon name="chevron" /></span>
               </button>
-              <div className="passage-body"><div><Passage entry={entry} /></div></div>
+              <div className="passage-body"><div>{hint && <><BookSource book={entry.capture.book}/><Passage entry={entry} /></>}</div></div>
             </div>}
           </> : <div className="answer" onPointerDown={start} onPointerMove={move} onPointerUp={release} onPointerCancel={cancel} onLostPointerCapture={cancel}>
             <Orbit />
@@ -228,7 +231,7 @@ export function Review({ entries, step, previous, leave, rate, undo, next, today
               {entry.partOfSpeech && <span className="eyebrow">{entry.partOfSpeech}</span>}
               <p className="definition">{entry.definition || 'No definition available.'}</p>
               <Passage entry={entry} />
-              {entry.capture.book && <cite>{entry.capture.book.title}</cite>}
+              <BookSource book={entry.capture.book}/>
             </div>
           </div>}
         </section>
@@ -243,6 +246,9 @@ export function Review({ entries, step, previous, leave, rate, undo, next, today
           <Orbit className="end-orbit" />
           <span className="eyebrow">{practice ? 'Practice complete' : 'Batch complete'}</span>
           <h1>{step} {step === 1 ? 'word' : 'words'} {practice ? 'practised' : 'reviewed'}</h1>
+          {revisited.length>0 && <div className="revisited"><span className="eyebrow">Books revisited</span>
+            {revisited.map(({book})=><div key={bookKey(book)}><CoverArt mini book={book}/>{book.title}</div>)}
+          </div>}
           {!practice && <p>{today} of {goal} today</p>}
         </section>
         <div className="actions">

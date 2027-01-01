@@ -1,3 +1,4 @@
+import { BookSources, bookKey, sourceBooks } from './sources'
 import { Settings } from './settings'
 import { MeaningEditor } from './editor'
 import type { Mutation } from '../../packages/sync/index.ts'
@@ -8,7 +9,7 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
   void navigator.serviceWorker.register('/sw.js')
 }
 import { createRoot } from 'react-dom/client'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError, describe, request, write } from './api'
 import type { Entry, Event, Library } from './api'
 import { Review } from './review'
@@ -329,7 +330,23 @@ function App() {
   const latest=library?.events.findLast(e=>e.type==='review' && !undone.has(e.id))
   const latestWord=library?.items.find(i=>i.id===latest?.entityId)
 
-  const books = library ? [...new Set(library.items.flatMap(item => item.capture.book?.title ? [item.capture.book.title] : []))] : []
+  const shelf = useMemo(() => sourceBooks(library?.items ?? []), [library?.items])
+  const books = [...new Set(shelf.map(({book})=>book.title))]
+  const signature = page==='Settings' ? '' : shelf.map(({book})=>bookKey(book)).sort().join('\n')
+  function practiseBook(entries:Entry[]) {
+    if(!library) return
+    const active=entries.filter(entry=>entry.status==='active')
+    if(!active.length) {
+      const title=entries[0]?.capture.book?.title
+      if(title) filter(title)
+      setNotice('This book has no active words to practise.')
+      return
+    }
+    setNotice('')
+    setSession({entries:active,attempts:[],practice:true,initialReviewed:library.reviewed})
+    window.scrollTo(0,0)
+    requestAnimationFrame(()=>main.current?.focus())
+  }
   const filtered = library?.items.filter(item =>
     (stateFilter ? item.status===stateFilter : item.status!=='trash') &&
     (!tag || item.tags.includes(tag)) &&
@@ -438,13 +455,13 @@ function App() {
     <main ref={main} className={session ? 'review-main' : ''} tabIndex={-1}>
       {library === undefined && (loadError ? <div role="alert"><p>{loadError}</p><button className="secondary" onClick={load}>Try again</button></div> : <p role="status">Opening Perigee…</p>)}
       {library === null && <Auth />}
-      {library && <>
+      {library && <BookSources key={library.readerId} readerId={library.readerId} signature={signature}>
         {notice && <p className="notice" role="status">{notice}</p>}
-        {session ? <Review entries={session.entries} step={session.attempts.length} previous={session.attempts.at(-1)?.payload.rating as Rating | undefined}
+        {session ? <Review backLabel={page==='Today' ? 'Today' : mobileDetail ? 'Word' : 'Library'} entries={session.entries} step={session.attempts.length} previous={session.attempts.at(-1)?.payload.rating as Rating | undefined}
           leave={() => { setSession(undefined); requestAnimationFrame(() => main.current?.focus()) }}
           rate={rate} undo={undo} practice={session.practice} next={nextBatch} today={library.reviewed} goal={library.goal}
           more={!session.practice && !pendingCount && library.batch.some(id => !session.entries.some(item => item.id === id))} />
-        : page === 'Today' ? <Dashboard library={library} books={books} filter={filter}
+        : page === 'Today' ? <Dashboard library={library} shelf={shelf} practiseBook={practiseBook}
           start={() => { start(library) }} browse={() => go('Library')} select={select} showActivity={() => go('Activity')} />
         : page === 'Library' ? <>
           <div className="spread library-heading"><h1>Library</h1><button className="link" onClick={() => go('Capture')}>＋ Add word</button></div>
@@ -491,7 +508,7 @@ function App() {
         }>
           <label>Appearance<select value={theme} onChange={event => setTheme(event.target.value as Theme)}><option value="system">Follow system</option><option value="light">Equinox · Light</option><option value="dark">Eclipse · Dark</option></select></label>
         </Settings>}
-      </>}
+      </BookSources>}
     </main>
   </div>
 }

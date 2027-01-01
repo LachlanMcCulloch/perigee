@@ -288,3 +288,31 @@ summary:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outli
 .setting-row small { color: var(--muted); text-align: right; font-weight: 400 }
 .setting-row:enabled:hover { background: var(--soft) }
 .settings .destructive { background: #992f22; color: white }
+
+.cover { overflow: hidden; overflow-wrap: anywhere }
+.cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: var(--soft) }
+.cover.miniature { flex: none; width: 30px; height: 43px; padding: 0; font: italic 16px Georgia,serif; border-radius: 2px 4px 4px 2px }
+.miniature:before { inset: 3px }
+.word-row .row-term { flex: 1; min-width: 0; overflow-wrap: anywhere }
+.word-row small { max-width: 40%; overflow-wrap: anywhere }
+.reading-source { display: flex; align-items: center; gap: 14px; margin: 16px 0; padding: 12px 16px; border-radius: var(--radius); background: var(--soft); text-align: left }
+.reading-source .cover { flex: none; width: 52px; height: 76px; padding: 5px; font-size: 12px }
+.reading-source .cover:before { inset: 4px }
+.reading-source strong, .reading-source small { display: block; overflow-wrap: anywhere }
+.reading-source strong { margin-block: 3px; font: bold 19px Georgia,serif }
+.reading-source small { color: var(--muted) }
+.revisited { margin: 20px auto 0; width: fit-content }
+.revisited div { display: flex; align-items: center; gap: 10px; margin-top: 10px; font: italic 18px Georgia,serif }
+@media (max-width:760px) {
+  .prompt:has(.context-toggle) { padding-bottom: 54px }
+  .hint-guard .reading-source { margin: 0 }
+  .reading-source { padding: 10px 12px; margin: 10px 0 }
+  .reading-source .cover { width: 44px; height: 64px }
+  .review-face:has(.answer) { height: calc(100svh - 159px - env(safe-area-inset-bottom)) }
+  .review-face:has(.answer) .sheet { min-height: 0; overflow-y: auto }
+  .review-face .answer { min-height: 100%; padding-bottom: 8px }
+  .review-face .actions { flex: none }
+  .prompt:has(.context-toggle) .front { flex: 1; display: grid; place-content: center; min-height: 140px }
+  .prompt:has(.context-toggle) .hint-guard { flex: none; padding-block: 0; margin-top: 0 }
+  .prompt:has(.context-toggle) .context-toggle { min-height: 48px }
+}
