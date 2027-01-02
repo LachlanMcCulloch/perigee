@@ -1,1 +1,1 @@
-{"name":"@perigee/web","private":true,"type":"module"}
+{"name":"@perigee/web","private":true,"type":"module","dependencies":{"@types/react":"^19.3.4","@types/react-dom":"^19.3.0","dexie":"^4.4.7","react":"^19.3.1","react-dom":"^19.3.1","vite":"^8.4.6"},"scripts":{"dev":"vite","build":"tsc -p . && vite build && node worker.ts"},"devDependencies":{"@vitejs/plugin-react":"^6.4.0"}}

@@ -1,6 +1,12 @@
 # Perigee implementation handover
 
-**Ready for slice 1A.** The approved [prototype](docs/prototype.html) is a behavioural reference with fictional data. The repository contains a workspace scaffold and feasibility probes. The server, installable PWA, migrations, Docker image and Lua plugin still need implementation.
+**Implementation checkpoint.** The initial assignments below describe the original handover at f7a2e88. Read [PROGRESS.md](PROGRESS.md) for current evidence and outstanding work before dispatching. Start a clean synthetic verification using [README.md](README.md). No production rollout, live migration, pilot or publication is authorised.
+
+## Current handoff
+
+The web app, server, local dictionary, scheduler, SQLite migration journal and plugin now have implementations. The next device-dependent milestone is the private capture pilot. Use [device checks](docs/DEVICE-CHECKS.md) with explicit approval and synthetic accounts. Keep the server behind a trusted HTTPS endpoint. Preserve the original device and database until recovery is verified. Release polish is still subject to Design 3.
+
+## Original handover
 
 ## Launch prompt
 
