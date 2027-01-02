@@ -72,6 +72,35 @@ function normalizeName(value: string) {
   return value.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase()
 }
 
+function titleWords(value: string) {
+  return normalizeName(value).replace(/['’ʻ]/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+}
+
+function authorWords(value: string) {
+  const parts = value.split(',').map(part => part.trim())
+  return titleWords(parts.length === 2 ? parts.reverse().join(' ') : value).replace(/ /g, '')
+}
+
+function titleForms(title: string, authors: readonly string[]) {
+  const names = authors.map(authorWords)
+  const titleWithoutAuthor = title.replace(/^(.+?) (?:-|–|—) (.+)$/u, (original, prefix: string, rest: string) =>
+    names.includes(authorWords(prefix)) ? rest : original)
+  const titleWithoutSeries = titleWithoutAuthor.replace(/\s*[([][^)\]]*\b(?:book|volume|vol\.?|part)\s+#?\d+[^)\]]*[)\]]$/iu, '')
+  const mainTitle = titleWithoutSeries.split(/:\s*|\s+[(\[]/, 1)[0]
+  return new Set([titleWords(titleWithoutSeries), titleWords(mainTitle)].filter(Boolean))
+}
+
+const connectorWords = new Set(['a', 'an', 'and', 'for', 'in', 'of', 'on', 'the', 'to'])
+
+function shortenedTitle(left: string, right: string) {
+  const [shorter, longer] = [left, right].map(title => title.split(' ').filter(word => !connectorWords.has(word)))
+    .sort((a, b) => a.length - b.length)
+  if (shorter.length < 3 || shorter.length / longer.length < 0.6 || shorter[0] !== longer[0]) return false
+  let index = 0
+  for (const word of longer) if (word === shorter[index]) index++
+  return index === shorter.length
+}
+
 function normalizeIsbn(value: string) {
   const digits = value.replace(/^isbn(?:13)?[- ]/i, '').replace(/[-\s]/g, '')
   return /^(?:978|979)\d{10}$/.test(digits) ? digits : null
@@ -90,11 +119,18 @@ export function matchOrbitBook(local: LocalOrbitBook, books: readonly OrbitBook[
     title && book.title && normalizeName(book.title) === title &&
     (!author || book.authors.some(name => normalizeName(name) === author) || normalizeName(book.authors.join(', ')) === author)
   )
-  if (candidates.length === 0) return { status: 'unmatched' }
   if (candidates.length === 1) return { status: 'matched', book: candidates[0], by }
-  const confirmed = candidates.find(book => book.id === confirmedBookId)
+  const possible = candidates.length > 0 || !title ? candidates : books.filter(book => {
+    if (!book.title) return false
+    if (author && ![...book.authors, book.authors.join(', ')].some(name => authorWords(name) === authorWords(author))) return false
+    const localForms = titleForms(local.title, book.authors)
+    const remoteForms = titleForms(book.title, book.authors)
+    return [...localForms].some(form => remoteForms.has(form) || [...remoteForms].some(remote => shortenedTitle(form, remote)))
+  })
+  if (possible.length === 0) return { status: 'unmatched' }
+  const confirmed = possible.find(book => book.id === confirmedBookId)
   if (confirmed) return { status: 'matched', book: confirmed, by: 'confirmation' }
-  return { status: 'ambiguous', candidates }
+  return { status: 'ambiguous', candidates: possible }
 }
 
 async function readBody(response: Response) {

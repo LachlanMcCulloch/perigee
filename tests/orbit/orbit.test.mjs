@@ -124,3 +124,35 @@ test('keeps reader-provided snapshots and cover access isolated', async () => {
   assert.equal(await first.cover(8), null)
   assert.equal(await second.cover(7), null)
 })
+
+test('suggests title variants for confirmation without overriding exact matches', async () => {
+  const library = await loadOrbitLibrary(config, async () => catalogPage([
+    book(1, { title: 'The Copper Bridge' }),
+    book(2, { title: 'The Traveler’s Atlas' }),
+    book(3, { title: 'The Quiet Orchard', authors: ['J. M. Writer'] }),
+    book(4, { title: 'We Are Stars' }),
+    book(5, { title: 'Design Methods in the Coastal Workshop' }),
+    book(6, { title: 'The Copper Bridge: A History' }),
+    book(7, { title: 'The Quiet Orchard', authors: ['Different Author'] }),
+  ]))
+  assert.equal(library.match({title: 'The Copper Bridge'}).book.id, 1)
+  assert.equal(library.match({title: 'The Copper Bridge: A History'}).book.id, 6)
+  for (const [title, ids] of [
+    ['The Copper Bridge: Revised Edition', [1, 6]],
+    ["The Traveler's Atlas", [2]],
+    ['J. M. Writer - The Quiet Orchard', [3]],
+    ['We Are Stars (Bright Series Book 1)', [4]],
+    ['We Are Stars (We Shine) (Bright Series Book 1)', [4]],
+    ['Design Methods Coastal', [5]],
+  ]) {
+    const candidate = library.match({title})
+    assert.equal(candidate.status, 'ambiguous', title)
+    assert.deepEqual(candidate.candidates.map(book => book.id), ids, title)
+    const confirmed = library.match({title}, ids[0])
+    assert.equal(confirmed.by, 'confirmation', title)
+    assert.equal(confirmed.book.id, ids[0], title)
+  }
+  assert.equal(library.match({title: "The Traveler's Atlas", author: 'Different Author'}).status, 'unmatched')
+  assert.equal(library.match({title: 'Coastal Workshop'}).status, 'unmatched')
+  assert.equal(library.match({title: 'Dictionary lookup'}).status, 'unmatched')
+})

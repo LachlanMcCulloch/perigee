@@ -185,7 +185,7 @@ export function Books({ readerId }: { readerId: string }) {
             {item.book.author && <small>{item.book.author}</small>}
             <small>{item.lookups} {item.lookups===1 ? 'lookup' : 'lookups'} · {item.meanings} {item.meanings===1 ? 'meaning' : 'meanings'}</small>
             {remote ? <p><a href={remote.deepLink} target="_blank" rel="noreferrer">{remote.title ?? 'Open matched book'}</a>{remote.authors.length > 0 && <small>{remote.authors.join(', ')}</small>}</p>
-              : choices.length ? <><p>Several BookOrbit books match. Confirm the right one:</p>{choices.map(candidate => <button className="link" key={candidate.id} disabled={busy} onClick={() => void confirmMatch(item, candidate)}>{candidate.title ?? 'Untitled'} · {candidate.authors.join(', ') || 'Unknown author'}</button>)}</>
+              : choices.length ? <><p>Confirm the BookOrbit match:</p>{choices.map(candidate => <button className="link" key={candidate.id} disabled={busy} onClick={() => void confirmMatch(item, candidate)}>{candidate.title ?? 'Untitled'} · {candidate.authors.join(', ') || 'Unknown author'}</button>)}</>
                 : <small>{library.connected ? 'No match found' : 'BookOrbit unavailable'}</small>}
           </article>
         })}
