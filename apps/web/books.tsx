@@ -25,8 +25,8 @@ async function errorMessage(response: Response) {
 function Cover({ id, title, hasCover, query }: { query: string; id: string; title: string; hasCover: boolean }) {
   const [failed, setFailed] = useState(false)
   return hasCover && !failed
-    ? <img src={`/api/v1/books/${encodeURIComponent(id)}/cover${query}`} alt={`Cover of ${title}`} loading="lazy" onError={() => setFailed(true)} style={{ width: '100%', aspectRatio: '.68', objectFit: 'cover', borderRadius: 4, background: 'var(--soft)' }} />
-    : <div aria-label={`No cover available for ${title}`} role="img" style={{ aspectRatio: '.68', display: 'grid', placeItems: 'center', borderRadius: 4, padding: 12, textAlign: 'center', background: 'var(--soft)', border: '1px solid var(--line)', font: 'italic 16px Georgia, serif' }}>{title}</div>
+    ? <img className="orbit-thumbnail" src={`/api/v1/books/${encodeURIComponent(id)}/cover${query}`} alt="" loading="lazy" onError={() => setFailed(true)} />
+    : <span className="orbit-thumbnail" aria-hidden="true">{Array.from(title.trim())[0]?.toLocaleUpperCase() ?? '·'}</span>
 }
 
 export function Books({ readerId }: { readerId: string }) {
@@ -41,6 +41,7 @@ export function Books({ readerId }: { readerId: string }) {
   const [busy, setBusy] = useState(false)
   const [testResult,setTestResult] = useState('')
   const [notice, setNotice] = useState('')
+  const [review, setReview] = useState<{bookId:string; candidateId:number} | null>(null)
 
   async function load(id='') {
     const response = await fetch('/api/v1/books'+(id ? '?connection='+encodeURIComponent(id) : ''),{headers:{'X-Perigee-Reader':readerId}})
@@ -67,6 +68,7 @@ export function Books({ readerId }: { readerId: string }) {
   }
 
   function open(next: typeof mode) {
+    setReview(null)
     setNotice('')
     setTestResult('')
     setMode(next)
@@ -87,6 +89,7 @@ export function Books({ readerId }: { readerId: string }) {
     finally { setBusy(false) }
   }
   async function switchTo(id:string, connectedName?:string) {
+    setReview(null)
     setTestResult('')
     setBusy(true)
     setNotice('')
@@ -112,7 +115,7 @@ export function Books({ readerId }: { readerId: string }) {
   }
 
   async function confirmMatch(book: Book, candidate: OrbitBook) {
-    if (!confirm(`Link “${book.book.title}” to “${candidate.title ?? 'Untitled'}” by ${candidate.authors.join(', ') || 'unknown author'}?`)) return
+    if (busy) return
     setBusy(true)
     setNotice('')
     try {
@@ -122,6 +125,8 @@ export function Books({ readerId }: { readerId: string }) {
       })
       if (!response.ok) throw new Error(await errorMessage(response))
       await load(current?.id)
+      setReview(null)
+      setNotice(`Linked to “${candidate.title ?? 'Untitled'}”.`)
     } catch (error) { setNotice(error instanceof Error ? error.message : 'Could not confirm this match.') }
     finally { setBusy(false) }
   }
@@ -171,22 +176,41 @@ export function Books({ readerId }: { readerId: string }) {
     </> : <p>Ask an administrator to add a BookOrbit server.</p>)}
     {notice && <p role="status">{notice}</p>}
     {mode==='view' && (current || !library?.admin) && (library?.items.length ? <>
-      <h3>Books in your Perigee library</h3>
-      <p>{library.items.length} books · {library.items.reduce((sum, item) => sum + item.lookups, 0)} lookups · {library.items.reduce((sum, item) => sum + item.meanings, 0)} meanings</p>
-      <div className="shelf">
+      <h3>Book matches</h3>
+      <p>{library.items.filter(item => item.match.status === 'ambiguous').length} to review · {library.items.filter(item => item.match.status === 'matched').length} linked · {library.items.length} books</p>
+      <div className="orbit-match-list">
         {library.items.map(item => {
           const match = item.match
           const remote = match.status === 'matched' ? match.book : null
           const choices = match.status === 'ambiguous' ? match.candidates : []
+          const expanded = choices.length > 0 && review?.bookId === item.id
+          const selected = choices.find(candidate => candidate.id === review?.candidateId)
+          const title = remote?.title ?? item.book.title
+          const panelId = 'orbit-match-' + item.id
           return <article key={item.id}>
-            {remote ? <a href={remote.deepLink} target="_blank" rel="noreferrer"><Cover key={query} query={query} id={item.id} title={remote.title ?? item.book.title} hasCover={remote.hasCover} /></a>
-              : <Cover key={query} query={query} id={item.id} title={item.book.title} hasCover={false} />}
-            <strong>{item.book.title}</strong>
-            {item.book.author && <small>{item.book.author}</small>}
-            <small>{item.lookups} {item.lookups===1 ? 'lookup' : 'lookups'} · {item.meanings} {item.meanings===1 ? 'meaning' : 'meanings'}</small>
-            {remote ? <p><a href={remote.deepLink} target="_blank" rel="noreferrer">{remote.title ?? 'Open matched book'}</a>{remote.authors.length > 0 && <small>{remote.authors.join(', ')}</small>}</p>
-              : choices.length ? <><p>Confirm the BookOrbit match:</p>{choices.map(candidate => <button className="link" key={candidate.id} disabled={busy} onClick={() => void confirmMatch(item, candidate)}>{candidate.title ?? 'Untitled'} · {candidate.authors.join(', ') || 'Unknown author'}</button>)}</>
-                : <small>{library.connected ? 'No match found' : 'BookOrbit unavailable'}</small>}
+            <div className="orbit-match-row">
+              <Cover key={query} query={query} id={item.id} title={title} hasCover={!!remote?.hasCover} />
+              <div className="orbit-match-book">
+                {remote ? <a href={remote.deepLink} target="_blank" rel="noreferrer"><strong>{title}</strong></a> : <strong>{title}</strong>}
+                <small>{(remote?.authors.join(', ') || item.book.author) && `${remote?.authors.join(', ') || item.book.author} · `}{item.lookups} {item.lookups === 1 ? 'lookup' : 'lookups'} · {item.meanings} {item.meanings === 1 ? 'meaning' : 'meanings'}</small>
+                <small>{remote ? (match.status === 'matched' && match.by === 'identifier' ? 'Linked by identifier' : 'Linked') : choices.length ? 'Needs review' : library.connected ? 'No match found' : 'BookOrbit unavailable'}</small>
+              </div>
+              {choices.length > 0 && <button type="button" className="secondary" disabled={busy} aria-expanded={expanded} aria-controls={expanded ? panelId : undefined}
+                onClick={() => setReview(expanded ? null : {bookId:item.id,candidateId:choices[0].id})}>{expanded ? 'Hide suggestions' : 'Review match'}</button>}
+            </div>
+            {expanded && <form id={panelId} className="orbit-match-panel" onSubmit={event => { event.preventDefault(); if (selected) void confirmMatch(item, selected) }}>
+              <fieldset disabled={busy}>
+                <legend>BookOrbit editions</legend>
+                {choices.map(candidate => <label className="orbit-match-option" key={candidate.id}>
+                  <input type="radio" name={panelId} checked={selected?.id === candidate.id} onChange={() => setReview({bookId:item.id,candidateId:candidate.id})} />
+                  <span><strong>{candidate.title ?? 'Untitled'}</strong><small>{candidate.authors.join(', ') || 'Unknown author'}{candidate.pageCount ? ` · ${candidate.pageCount} pages` : ''}{candidate.isbn13 ? ` · ISBN ${candidate.isbn13}` : ''}</small></span>
+                </label>)}
+              </fieldset>
+              <div className="orbit-match-actions">
+                <button className="link" type="button" disabled={busy} onClick={() => setReview(null)}>Skip for now</button>
+                <button className="primary" disabled={busy || !selected}>Link selected edition</button>
+              </div>
+            </form>}
           </article>
         })}
       </div>

@@ -38,7 +38,7 @@ test('walks only the configured library and matches identifiers before names', a
   assert.equal(library.match({ title: ' different TITLE ' }).by, 'title')
   assert.equal(library.match({ title: 'Different Title', author: 'Other' }).status, 'unmatched')
 
-  for (const externalId of ['bookorbit-3', '978-0-306-40615-7']) {
+  for (const externalId of ['bookorbit-3', '978-0-306-40615-7', 'ISBN-10: 0-306-40615-2']) {
     const match = library.match({ ...local, externalId }, 2)
     assert.equal(match.by, 'identifier')
     assert.equal(match.book.id, 3)
@@ -46,6 +46,7 @@ test('walks only the configured library and matches identifiers before names', a
     assert.equal(match.book.pageCount, 128)
     assert.equal(match.book.readingProgress, 0.25)
   }
+  assert.equal(library.match({ title: 'Unknown', externalId: '0306406153' }).status, 'unmatched')
   assert.equal(library.match({ ...local, title: 'Different Title' }).by, 'title-author')
 })
 
@@ -155,4 +156,22 @@ test('suggests title variants for confirmation without overriding exact matches'
   assert.equal(library.match({title: "The Traveler's Atlas", author: 'Different Author'}).status, 'unmatched')
   assert.equal(library.match({title: 'Coastal Workshop'}).status, 'unmatched')
   assert.equal(library.match({title: 'Dictionary lookup'}).status, 'unmatched')
+})
+
+test('ranks normalized KOReader filenames ahead of shortened title suggestions', async () => {
+  const library = await loadOrbitLibrary(config, async () => catalogPage([
+    book(1, { title: 'Café Tales from the Copper Bridge', authors: ['María Reader'] }),
+    book(2, { title: 'Café Tales Copper Bridge', authors: ['María Reader'] }),
+    book(3, { title: 'Café Tales Copper Bridge', authors: ['Other Author'] }),
+  ]))
+  for (const local of [
+    { title: 'Cafe_Tales_Copper_Bridge - Maria_Reader.kepub.epub' },
+    { title: 'Cafe_Tales_Copper_Bridge.epub', author: 'Reader, Maria' },
+  ]) {
+    const result = library.match(local)
+    assert.equal(result.status, 'ambiguous')
+    assert.deepEqual(result.candidates.map(candidate => candidate.id), [2, 1])
+    assert.equal(library.match(local, 1).by, 'confirmation')
+    assert.equal(library.match(local, 3).status, 'ambiguous')
+  }
 })
