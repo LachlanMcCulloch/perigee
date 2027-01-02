@@ -11,3 +11,5 @@
 - Review motion approved at cff27e6. Use the interactive prototype, DESIGN.md and MOTION.md as the implementation reference. Final release polish remains subject to owner review.
 - Drizzle reads the migration journal. Node 24 node:sqlite applies SQL and records hashes transactionally because the pinned Drizzle release lacks a native node:sqlite driver. Capture events retain the complete occurrence payload.
 - A review or undo dated more than five minutes ahead of the server uses receipt time for scheduling. Keep the original instant for retry comparisons and show a warning in Activity. Past offline reviews retain their observed time.
+- BookOrbit matching uses ISBN-10 and ISBN-13 as edition identifiers. Filename, accent and shortened-title suggestions require confirmation. Normalized title matches appear first, and confirmed candidates remain valid across suggestion ranks.
+- BookOrbit visual direction approved for the inline queue. Perigee shows compact book rows and opens edition choices directly below the source book.

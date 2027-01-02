@@ -73,7 +73,8 @@ function normalizeName(value: string) {
 }
 
 function titleWords(value: string) {
-  return normalizeName(value).replace(/['’ʻ]/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+  return normalizeName(value).normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1')
+    .normalize('NFC').replace(/['’ʻ]/gu, '').replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim()
 }
 
 function authorWords(value: string) {
@@ -82,12 +83,22 @@ function authorWords(value: string) {
 }
 
 function titleForms(title: string, authors: readonly string[]) {
-  const names = authors.map(authorWords)
-  const titleWithoutAuthor = title.replace(/^(.+?) (?:-|–|—) (.+)$/u, (original, prefix: string, rest: string) =>
-    names.includes(authorWords(prefix)) ? rest : original)
+  const names = authors.map(authorWords).filter(Boolean)
+  const filename = /\.(?:epub|kepub|pdf|mobi|azw3?|fb2|djvu|cb[rz])$/iu
+  const stem = title.trim().replace(filename, '').replace(/\.kepub$/iu, '')
+  const displayTitle = stem.replace(/_/g, ' ')
+  const titleWithoutAuthor = displayTitle.replace(/^(.+?)\s+[-–—]\s+(.+)$/u, (original, first: string, last: string) => {
+    if (names.includes(authorWords(first))) return last
+    if (names.includes(authorWords(last))) return first
+    return original
+  })
   const titleWithoutSeries = titleWithoutAuthor.replace(/\s*[([][^)\]]*\b(?:book|volume|vol\.?|part)\s+#?\d+[^)\]]*[)\]]$/iu, '')
   const mainTitle = titleWithoutSeries.split(/:\s*|\s+[(\[]/, 1)[0]
-  return new Set([titleWords(titleWithoutSeries), titleWords(mainTitle)].filter(Boolean))
+  return {
+    forms: [...new Set([titleWords(titleWithoutSeries), titleWords(mainTitle), titleWords(title)].filter(Boolean))],
+    // An unrecognized filename segment can be another author's name.
+    allowShortened: stem === title.trim() || titleWithoutAuthor !== displayTitle || !/\s+[-–—]\s+/u.test(displayTitle)
+  }
 }
 
 const connectorWords = new Set(['a', 'an', 'and', 'for', 'in', 'of', 'on', 'the', 'to'])
@@ -102,7 +113,14 @@ function shortenedTitle(left: string, right: string) {
 }
 
 function normalizeIsbn(value: string) {
-  const digits = value.replace(/^isbn(?:13)?[- ]/i, '').replace(/[-\s]/g, '')
+  const digits = value.trim().replace(/^isbn(?:[- ]?(?:10|13))?\s*[: -]\s*/i, '').replace(/[-\s]/g, '')
+  if (/^\d{9}[\dX]$/i.test(digits)) {
+    const checksum = [...digits].reduce((sum, digit, index) => sum + (digit.toUpperCase() === 'X' ? 10 : Number(digit)) * (10 - index), 0)
+    if (checksum % 11 !== 0) return null
+    const prefix = '978' + digits.slice(0, 9)
+    const sum = [...prefix].reduce((total, digit, index) => total + Number(digit) * (index % 2 === 0 ? 1 : 3), 0)
+    return prefix + ((10 - sum % 10) % 10)
+  }
   return /^(?:978|979)\d{10}$/.test(digits) ? digits : null
 }
 
@@ -120,13 +138,21 @@ export function matchOrbitBook(local: LocalOrbitBook, books: readonly OrbitBook[
     (!author || book.authors.some(name => normalizeName(name) === author) || normalizeName(book.authors.join(', ')) === author)
   )
   if (candidates.length === 1) return { status: 'matched', book: candidates[0], by }
-  const possible = candidates.length > 0 || !title ? candidates : books.filter(book => {
-    if (!book.title) return false
-    if (author && ![...book.authors, book.authors.join(', ')].some(name => authorWords(name) === authorWords(author))) return false
-    const localForms = titleForms(local.title, book.authors)
-    const remoteForms = titleForms(book.title, book.authors)
-    return [...localForms].some(form => remoteForms.has(form) || [...remoteForms].some(remote => shortenedTitle(form, remote)))
-  })
+  const possible = [...candidates]
+  if (possible.length === 0 && title) {
+    const shortened: OrbitBook[] = []
+    const normalizedAuthor = authorWords(author)
+    for (const book of books) {
+      if (!book.title) continue
+      if (author && ![...book.authors, book.authors.join(', ')].some(name => authorWords(name) === normalizedAuthor)) continue
+      const localTitle = titleForms(local.title, book.authors)
+      const remoteTitle = titleForms(book.title, book.authors)
+      if (localTitle.forms.some(form => remoteTitle.forms.includes(form))) possible.push(book)
+      else if (localTitle.allowShortened && remoteTitle.allowShortened &&
+        localTitle.forms.some(form => remoteTitle.forms.some(remote => shortenedTitle(form, remote)))) shortened.push(book)
+    }
+    possible.push(...shortened)
+  }
   if (possible.length === 0) return { status: 'unmatched' }
   const confirmed = possible.find(book => book.id === confirmedBookId)
   if (confirmed) return { status: 'matched', book: confirmed, by: 'confirmation' }
