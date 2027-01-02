@@ -95,7 +95,9 @@ export function registerLibrary(app:FastifyInstance) {
     const conflicts=db.prepare("SELECT payload FROM edits WHERE reader_id=? AND state='conflict'").all(readerId).map(row=>JSON.parse(String(row.payload)))
     const items=db.prepare(`SELECT m.id,e.id AS entryId,e.lemma,coalesce(ms.definition,m.definition) AS definition,m.part_of_speech AS partOfSpeech,
       coalesce(ms.revision,0) AS revision,coalesce(ms.status,'active') AS status,ms.tags,
-      s.due_at AS dueAt, c.payload
+      s.due_at AS dueAt, c.payload,
+      (SELECT min(added.occurred_at) FROM events added WHERE added.reader_id=m.reader_id
+        AND added.entity_id=m.id AND added.kind='capture') AS addedAt
       FROM meanings m JOIN entries e ON e.reader_id=m.reader_id AND e.id=m.entry_id
       LEFT JOIN meaning_state ms ON ms.reader_id=m.reader_id AND ms.meaning_id=m.id
       LEFT JOIN schedules s ON s.reader_id=m.reader_id AND s.meaning_id=m.id
@@ -103,11 +105,11 @@ export function registerLibrary(app:FastifyInstance) {
         SELECT server_sequence FROM events WHERE reader_id=m.reader_id AND entity_id=m.id
         AND kind='capture' ORDER BY occurred_at DESC,server_sequence DESC LIMIT 1)
       WHERE m.reader_id=? ORDER BY c.occurred_at DESC`).all(readerId)
-      .map(({payload,...row})=>{
+      .map(({payload,addedAt,...row})=>{
         const capture=JSON.parse(String(payload)) as Capture
         const senses=lookup(capture.word)?.senses??[]
         const selected=senses.find(s=>s.definition===row.definition)
-        return {...row,status:row.status,id:String(row.id),capture,senses,occurrences:occurrences.get(String(row.id)),
+        return {...row,status:row.status,id:String(row.id),capture,addedAt:String(addedAt),senses,occurrences:occurrences.get(String(row.id)),
           tags:JSON.parse(String(row.tags??'[]')),partOfSpeech:selected?.partOfSpeech??(row.revision?null:row.partOfSpeech)}
       })
     const events=db.prepare("SELECT payload FROM events WHERE reader_id=? AND kind!='capture' ORDER BY server_sequence")

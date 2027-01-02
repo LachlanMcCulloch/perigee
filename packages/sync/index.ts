@@ -9,6 +9,7 @@ export type Entry=MeaningPatch & {
   lemma:string
   partOfSpeech:string|null
   capture:Capture
+  addedAt:string
   dueAt:string|null
   occurrences:Capture[]
   senses:{definition:string,partOfSpeech:string,synonyms?:readonly string[]}[]

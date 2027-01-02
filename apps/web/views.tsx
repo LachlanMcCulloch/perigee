@@ -7,6 +7,7 @@ import type { FormEvent } from 'react'
 import { ApiError, describe, request, write } from './api'
 import type { Capture, Entry, Library } from './api'
 import { Passage } from './review'
+import { addedLabel, addedTitle } from './dates'
 import { Orbit } from './visuals'
 import { signInDestination } from './routes.ts'
 
@@ -208,17 +209,17 @@ export function CaptureForm({ saved,readerId }: { readerId:string; saved: () => 
   </section>
 }
 
-export function WordRows({ items, select, selected }: { items: Entry[]; select: (id: string) => void; selected?: string }) {
+export function WordRows({ items, select, selected, relativeDate }: { items: Entry[]; select: (id: string) => void; selected?: string; relativeDate?: boolean }) {
   return items.map(item => <button key={item.id} onClick={() => select(item.id)} className={'word-row' + (item.id === selected ? ' selected' : '')} aria-current={item.id === selected || undefined}>
     {item.capture.book ? <CoverArt mini book={item.capture.book}/> :
       <span className="word-initial" aria-hidden="true">{Array.from(item.lemma.trim())[0]?.toUpperCase()}</span>}
-    <span className="row-term">{item.lemma}</span><small>{item.capture.book?.title ?? (item.capture.source === 'manual' ? 'Manual entry' : 'No book')}　›</small>
+    <span className="row-term">{item.lemma}</span><small>{item.capture.book?.title ?? (item.capture.source === 'manual' ? 'Manual entry' : 'No book')}{item.addedAt && <> · {relativeDate ? addedLabel(item.addedAt) : 'Added '+addedTitle(item.addedAt)}</>}　›</small>
   </button>)
 }
 
 export function WordDetails({ item, practice }: { item: Entry; practice: () => void }) {
   return <section className="word-details">
-    <h1 className="term">{item.lemma}</h1>
+    <div className="word-heading"><h1 className="term">{item.lemma}</h1>{item.addedAt && <time className="added-date" dateTime={item.addedAt}>Added {addedTitle(item.addedAt)}</time>}</div>
     {item.partOfSpeech && <span className="eyebrow">{item.partOfSpeech}</span>}
     <p className="definition">{item.definition || 'No definition available.'}</p>
     <Passage entry={item} />

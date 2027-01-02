@@ -48,11 +48,13 @@ export function importSnapshot(db:DatabaseSync,owner:string,device:string|null,b
   const job=randomUUID()
   return transaction(db,()=>{
     db.prepare('INSERT INTO imports VALUES(?,?,?,?,?,0,0)').run(owner,job,device,hash,bytes)
+    const importedAt=Date.now()
+    const previousCapture=db.prepare("SELECT occurred_at FROM events WHERE reader_id=? AND event_id=? AND kind='capture'")
     let added=0
     for(const row of data) {
       const id='legacy_'+digest(JSON.stringify([device,row.word]))
       if(db.prepare("SELECT 1 FROM tombstones WHERE reader_id=? AND kind='event' AND id=?").get(owner,id)) continue
-      const date=new Date(Number(row.create_time??0)*1000)
+      const date=row.create_time==null?new Date(previousCapture.get(owner,id)?.occurred_at as string ?? importedAt):new Date(Number(row.create_time)*1000)
       if(!Number.isFinite(date.valueOf())) throw invalid()
       const parsed=capture.safeParse({v:1,id,source:'import',word:row.word,capturedAt:date.toISOString(),
         context:row.prev_context || row.next_context ? {before:row.prev_context??'',after:row.next_context??''}:undefined,
