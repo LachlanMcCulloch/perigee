@@ -217,10 +217,72 @@ function Plugin:init()
     end
 end
 
+local function certificate_matches(cert, host)
+    if not cert then return false end
+    local extensions = cert:extensions()
+    local san = extensions and extensions["2.5.29.17"]
+    if not san then return false end
+    if host:match("^%d+%.%d+%.%d+%.%d+$") then
+        for _, address in ipairs(san.iPAddress or {}) do
+            if address == host then return true end
+        end
+        return false
+    end
+    host = host:lower()
+    for _, name in ipairs(san.dNSName or {}) do
+        name = name:lower()
+        if name == host or (name:sub(1, 2) == "*." and host:match("^[^.]+(%..+)$") == name:sub(2)) then
+            return true
+        end
+    end
+    return false
+end
+
+local function open_tls_socket(expected_host, expected_port)
+    local socket = require("socket")
+    local ssl = require("ssl")
+    local stream = assert(socket.tcp())
+    local connection = {}
+    local timeout
+    function connection:settimeout(value)
+        timeout = value
+        return stream:settimeout(value)
+    end
+    function connection:connect(host, port)
+        if host ~= expected_host or tonumber(port) ~= expected_port then
+            return nil, "Unexpected Perigee TLS destination"
+        end
+        local ok, err = stream:connect(host, port)
+        if not ok then return nil, err end
+        local tls
+        tls, err = ssl.wrap(stream, {
+            mode = "client", protocol = "any", verify = "peer", options = "all",
+            cafile = "/etc/ssl/certs/ca-certificates.crt",
+        })
+        if not tls then return nil, err end
+        stream = tls
+        stream:sni(host)
+        stream:settimeout(timeout)
+        ok, err = stream:dohandshake()
+        if not ok then return nil, err end
+        if not certificate_matches(stream:getpeercertificate(), host) then
+            return nil, "Perigee TLS hostname verification failed"
+        end
+        return 1
+    end
+    for _, method in ipairs({"close", "send", "receive", "getfd", "dirty"}) do
+        connection[method] = function(_, ...) return stream[method](stream, ...) end
+    end
+    return connection
+end
+
 function Plugin:requestJSON(server_url, path, payload, token, expected_status)
     local base = origin(server_url)
     if not base then error("Perigee server must have an HTTPS origin") end
-    local http = require("ssl.https")
+    local http = require("socket.http")
+    local host, port = base:match("^https://([^:]+):?(%d*)$")
+    port = tonumber(port) or 443
+    if http.PROXY then error("Perigee HTTPS proxy is unsupported") end
     local ltn12 = require("ltn12")
     local body = encode(payload)
     local chunks = {}
@@ -229,9 +291,17 @@ function Plugin:requestJSON(server_url, path, payload, token, expected_status)
     local _, code = http.request({
         url = base .. path, method = "POST", headers = headers,
         source = ltn12.source.string(body), sink = ltn12.sink.table(chunks),
-        verify = "peer", options = "all", maxredirects = 0,
+        port = port, redirect = false,
+        create = function() return open_tls_socket(host, port) end,
     })
-    if tonumber(code) ~= expected_status then error("Perigee request failed") end
+    if tonumber(code) ~= expected_status then
+        if tonumber(code) then error("HTTP " .. tostring(tonumber(code)), 0) end
+        if code == "Perigee TLS hostname verification failed" then error(code, 0) end
+        if type(code) == "string" and code:lower():find("certificate", 1, true) then
+            error("TLS certificate verification failed", 0)
+        end
+        error("HTTPS transport failed", 0)
+    end
     return decode(table.concat(chunks))
 end
 
@@ -299,7 +369,15 @@ function Plugin:pairFromArchive()
         return nil
     end
     local ok, response = pcall(function() return self:exchangeGrant(config) end)
-    if not ok then self.status = "Pairing failed; retry with Sync Now"; return nil end
+    if not ok then
+        local detail = type(response) == "string" and (
+            response:match("^HTTP %d%d%d$") or
+            ((response == "TLS certificate verification failed" or
+              response == "Perigee TLS hostname verification failed" or
+              response == "HTTPS transport failed") and response))
+        self.status = detail and ("Pairing failed: " .. detail) or "Pairing failed; retry with Sync Now"
+        return nil
+    end
     local paired, err = self:installPairing(config, response)
     if not paired then self.status = err; return nil end
     return true

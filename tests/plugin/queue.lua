@@ -151,11 +151,34 @@ os.remove(hook_path)
 
 -- Device credentials use the server's Bearer contract, and cleartext URLs fail
 -- before opening an HTTP request.
-local request_options
+local request_options, tls_options, sni
+local certificate_name = "*.example.test"
+local handshake_ok = true
+package.preload.socket = function()
+    return {tcp = function()
+        return {settimeout = function() return 1 end, connect = function() return 1 end}
+    end}
+end
+package.preload.ssl = function()
+    return {wrap = function(_, options)
+        tls_options = options
+        return {
+            settimeout = function() return 1 end,
+            sni = function(_, host) sni = host end,
+            dohandshake = function() return handshake_ok end,
+            getpeercertificate = function()
+                return {extensions = function()
+                    return {["2.5.29.17"] = {dNSName = {certificate_name}}}
+                end}
+            end,
+        }
+    end}
+end
 saved.ack = {v = 1, items = {}}
-package.preload["ssl.https"] = function()
+package.preload["socket.http"] = function()
     return {request = function(options)
         request_options = options
+        assert(options.create():connect("reader.example.test", 443))
         options.sink("ack")
         return 1, 200
     end}
@@ -166,13 +189,20 @@ package.preload.ltn12 = function()
             return function(value) chunks[#chunks + 1] = value; return 1 end
         end}}
 end
-local client = setmetatable({server_url = "https://example.test", device_key = "device-token"}, Plugin)
+local client = setmetatable({server_url = "https://reader.example.test", device_key = "device-token"}, Plugin)
 client:postBatch({v = 1, items = {}})
-assert(request_options.url == "https://example.test/api/v1/captures")
+assert(request_options.url == "https://reader.example.test/api/v1/captures")
 assert(request_options.headers.Authorization == "Bearer device-token")
 assert(request_options.headers["X-Api-Key"] == nil)
-assert(request_options.verify == "peer" and request_options.options == "all")
-assert(request_options.maxredirects == 0)
+assert(tls_options.verify == "peer" and tls_options.cafile == "/etc/ssl/certs/ca-certificates.crt")
+assert(sni == "reader.example.test" and request_options.redirect == false and request_options.port == 443)
+certificate_name = "*.test"
+assert(not pcall(function() client:postBatch({v = 1, items = {}}) end))
+certificate_name = "reader.example.test"
+assert(pcall(function() client:postBatch({v = 1, items = {}}) end))
+handshake_ok = false
+assert(not pcall(function() client:postBatch({v = 1, items = {}}) end))
+handshake_ok = true
 client.server_url = "http://example.test"
 assert(not pcall(function() client:postBatch({v = 1, items = {}}) end))
 -- Pairing installs an exchanged token only for the expected device and origin.
