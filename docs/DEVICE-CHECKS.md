@@ -2,6 +2,27 @@
 
 The pilot requires owner approval. Use a disposable, private HTTPS instance and two synthetic readers. Record versions, expected and observed results, and redacted error codes. Leave out device identifiers, credentials, account screenshots and reading data. Do not change network isolation.
 
+## Mac pilot backend
+
+From the repository root with Node.js 24 installed:
+
+```sh
+PERIGEE_LAN_HOST=192.0.2.10 PUBLIC_ORIGIN=https://perigee.home.example.com npm run dev:lan
+```
+
+Replace the example bind address with the Mac’s LAN address and the example
+origin with the Perigee hostname served by the reverse proxy. The launcher builds
+the web app and listens on port 4317. It keeps pilot SQLite data and backups in
+`~/Library/Application Support/Perigee-Kindle-Pilot` and prints a setup key for
+an empty pilot database. Open `/sign-in` through the HTTPS proxy for setup.
+The Vite development server can run alongside the pilot on ports 5173 and 4318.
+
+Configure the reverse proxy to forward to the Mac’s LAN address on port 4317.
+Restrict access to the upstream to the proxy host using your network or host
+firewall. Verify that the proxy can reach the upstream’s `/health` endpoint. Then
+verify the HTTPS `/health` endpoint from a LAN client with normal certificate
+checks before signing in through the proxy.
+
 ## Before pairing
 
 1. Verify a clean install, a restart with the same database and rejection of repeat setup. Confirm that the second reader cannot see the first reader’s library or devices.
