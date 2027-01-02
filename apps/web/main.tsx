@@ -16,10 +16,10 @@ import { Review } from './review'
 import type { Rating } from './review'
 import { Auth, CaptureForm, Dashboard, Heatmap, WordDetails, WordRows } from './views'
 import { Icon, Orbit } from './visuals'
+import { appPaths, pagePaths, resolveRoute, settingsPaths, signInDestination, type Page, type SettingsPanel } from './routes.ts'
 import './styles.css'
 
-const pages = ['Today', 'Library', 'Activity', 'Capture', 'Settings'] as const
-type Page = typeof pages[number]
+const pages = Object.keys(pagePaths) as Page[]
 type Theme = 'system' | 'light' | 'dark'
 type ReviewEvent = Extract<Event, { type: 'review' }>
 type Session = { entries: Entry[]; attempts: ReviewEvent[]; practice: boolean; initialReviewed: number }
@@ -37,7 +37,8 @@ function savedTheme(): Theme {
 function App() {
   const [library, setLibrary] = useState<Library | null>()
   const [loadError, setLoadError] = useState('')
-  const [page, setPage] = useState<Page>('Today')
+  const [pathname, setPathname] = useState(() => location.pathname)
+  const { page, panel } = resolveRoute(pathname)
   const [theme, setTheme] = useState<Theme>(savedTheme)
   const [systemDark, setSystemDark] = useState(() => matchMedia('(prefers-color-scheme: dark)').matches)
   const [query, setQuery] = useState('')
@@ -122,12 +123,19 @@ function App() {
   useEffect(() => { void load() }, [])
 
   useEffect(() => {
-    if (library === null && location.pathname !== '/sign-in') {
-      history.replaceState(null, '', '/sign-in')
-    } else if (library && location.pathname === '/sign-in') {
-      history.replaceState(null, '', '/')
+    if (library === null && pathname !== '/sign-in') {
+      const destination = appPaths.some(path => path === pathname) && pathname !== '/'
+      replacePath(destination ? '/sign-in?' + new URLSearchParams({next: pathname}) : '/sign-in')
+    } else if (library && pathname === '/sign-in') {
+      replacePath(signInDestination(location.search))
     }
-  }, [library])
+  }, [library, pathname])
+
+  useEffect(() => {
+    const onPopState = () => updateNavigation(location.pathname)
+    window.addEventListener('popstate', onPopState)
+    return () => window.removeEventListener('popstate', onPopState)
+  }, [])
 
   function flush() {
     if (flushing.current) return flushing.current
@@ -230,12 +238,30 @@ function App() {
     } finally { saving.current = false }
   }
 
-  function go(next: Page) {
+  function updateNavigation(path: string) {
     setSession(undefined)
-    setPage(next)
+    setPathname(path)
     setNotice('')
-    if (next === 'Library') setMobileDetail(false)
+    if (resolveRoute(path).page === 'Library') setMobileDetail(false)
     requestAnimationFrame(() => main.current?.focus())
+  }
+
+  function replacePath(url: string) {
+    history.replaceState(null, '', url)
+    setPathname(location.pathname)
+  }
+
+  function navigate(path: string) {
+    if (location.pathname !== path || location.search) history.pushState(null, '', path)
+    updateNavigation(path)
+  }
+
+  function go(next: Page) {
+    navigate(pagePaths[next])
+  }
+
+  function openSettings(next?: SettingsPanel) {
+    navigate(next ? settingsPaths[next] : pagePaths.Settings)
   }
 
   function select(id: string) {
@@ -312,7 +338,7 @@ function App() {
       setSelected('')
       setSession(undefined)
       setSaveError('')
-      setPage('Today')
+      replacePath('/sign-in')
     } catch (error) {
       setNotice(describe(error))
     } finally {
@@ -448,7 +474,7 @@ function App() {
             <span role="status">{!synced && feedback}</span>
           </div>
         </>}
-        {library && <button className="avatar" aria-label="Account settings" onClick={() => go('Settings')}>P</button>}
+        {library && <button className="avatar" aria-label="Account settings" onClick={() => go('Settings')}><Icon name="account" /></button>}
         <button className="icon-button" onClick={() => setTheme(dark ? 'light' : 'dark')} aria-label={dark ? 'Use light theme' : 'Use dark theme'}><Icon name={dark ? 'sun' : 'moon'} /></button>
       </div>
     </header>
@@ -503,7 +529,7 @@ function App() {
             occurredAt:new Date().toISOString(),payload:{eventId:latest.id}
           })}>Undo last rating for {latestWord.lemma}</button>}</section>
         : page === 'Capture' ? <CaptureForm readerId={library.readerId} saved={async () => { await refresh(); go('Library'); applyFilter(); setSelected(''); setNotice('Word saved.') }} />
-        : <Settings key={library.readerId} readerId={library.readerId} refresh={refresh} signOut={
+        : <Settings key={library.readerId} readerId={library.readerId} panel={panel} openPanel={openSettings} refresh={refresh} signOut={
           <button className="secondary sign-out" onClick={logout} disabled={signingOut || pendingCount > 0}>{signingOut ? 'Signing out…' : 'Sign out'}</button>
         }>
           <label>Appearance<select value={theme} onChange={event => setTheme(event.target.value as Theme)}><option value="system">Follow system</option><option value="light">Equinox · Light</option><option value="dark">Eclipse · Dark</option></select></label>

@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode, type FormEvent } from 'react'
 import { request, describe } from './api'
+import type { SettingsPanel } from './routes.ts'
 
 import { Notifications } from './notifications'
 import { Devices } from './devices'
@@ -96,31 +97,64 @@ function Accounts({readerId}:{readerId:string}) {
   </section>
 }
 
-export function Settings({readerId,refresh,children,signOut}:{readerId:string; refresh:()=>Promise<unknown>; children:ReactNode; signOut:ReactNode}) {
-  const [profile,setProfile] = useState<Profile>()
-  const [panel,setPanel] = useState('')
+const panelLabels: Record<SettingsPanel, string> = {
+  devices: 'Reading devices',
+  notifications: 'Notifications',
+  bookorbit: 'BookOrbit',
+  transfer: 'Import, export and restore',
+  accounts: 'Manage accounts',
+}
+
+type SettingsProps = {
+  readerId: string
+  panel?: SettingsPanel
+  openPanel: (panel?: SettingsPanel) => void
+  refresh: () => Promise<unknown>
+  children: ReactNode
+  signOut: ReactNode
+}
+
+export function Settings({readerId,panel,openPanel,refresh,children,signOut}:SettingsProps) {
+  const [profile,setProfile] = useState<Profile | null>()
   useEffect(()=>{
-    void request<Profile>('account',undefined,readerId).then(setProfile).catch(()=>setProfile(undefined))
+    let active = true
+    const load = () => {
+      void request<Profile>('account',undefined,readerId).then(account => {
+        if (active) setProfile(account)
+      }).catch(() => {
+        if (active) setProfile(previous => previous ?? null)
+      })
+    }
+    load()
+    window.addEventListener('online', load)
+    return () => {
+      active = false
+      window.removeEventListener('online', load)
+    }
   },[readerId])
-  const panels:Record<string,ReactNode> = {
-    'Reading devices': <Devices/>,
-    Notifications: <Notifications readerId={readerId}/>,
-    BookOrbit: <Suspense fallback={<p role="status">Loading BookOrbit…</p>}><Books readerId={readerId}/></Suspense>,
-    'Import, export and restore': <Transfer refresh={refresh} readerId={readerId}/>,
-    ...(profile?.role==='admin' ? {'Manage accounts': <Accounts readerId={readerId}/>} : {}),
+  const panels:Record<SettingsPanel,ReactNode> = {
+    devices: <Devices/>,
+    notifications: <Notifications readerId={readerId}/>,
+    bookorbit: <Suspense fallback={<p role="status">Loading BookOrbit…</p>}><Books readerId={readerId}/></Suspense>,
+    transfer: <Transfer refresh={refresh} readerId={readerId}/>,
+    accounts: profile?.role === 'admin' ? <Accounts readerId={readerId}/>
+      : profile === undefined ? <p role="status">Checking account access…</p>
+      : profile === null ? <p role="alert">Account access is unavailable. Check your connection.</p>
+      : <p role="alert">Account management requires an administrator.</p>,
   }
-  function open(name:string) {
-    setPanel(name)
+  function open(next?: SettingsPanel) {
+    openPanel(next)
     window.scrollTo(0,0)
     requestAnimationFrame(()=>document.querySelector<HTMLElement>('.settings h1')?.focus())
   }
   return <section className="form-page settings">
-    {panel && <button className="link" onClick={()=>open('')}>‹ All settings</button>}
-    <h1 tabIndex={-1}>{panel || 'Settings'}</h1>
+    {panel && <button className="link" onClick={()=>open()}>‹ All settings</button>}
+    <h1 tabIndex={-1}>{panel ? panelLabels[panel] : 'Settings'}</h1>
     {panel ? panels[panel] : <>
       {profile && <p>{profile.username} · {profile.role==='admin' ? 'Administrator' : 'Reader'}</p>}
       {children}
-      {Object.keys(panels).map(name=><button key={name} className="setting-row" onClick={()=>open(name)}>{name}<span aria-hidden="true">›</span></button>)}
+      {(Object.keys(panelLabels) as SettingsPanel[]).filter(name => name !== 'accounts' || profile?.role === 'admin')
+        .map(name=><button key={name} className="setting-row" onClick={()=>open(name)}>{panelLabels[name]}<span aria-hidden="true">›</span></button>)}
       <a href="/wordnet-license">WordNet 3.1 licence</a>
       {signOut}
     </>}

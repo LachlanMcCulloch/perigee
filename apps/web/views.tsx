@@ -8,6 +8,7 @@ import { ApiError, describe, request, write } from './api'
 import type { Capture, Entry, Library } from './api'
 import { Passage } from './review'
 import { Orbit } from './visuals'
+import { signInDestination } from './routes.ts'
 
 export function Auth() {
   const [setup, setSetup] = useState(false)
@@ -56,7 +57,7 @@ export function Auth() {
       // Confirm the cookie before leaving the form, then discard the login document.
       const session = await request<{ readerId: string }>('session')
       if (session.readerId !== account.readerId) throw new ApiError(401, 'Session mismatch')
-      window.location.replace('/')
+      window.location.replace(signInDestination(window.location.search))
     } catch (error) {
       if (accepted) {
         setVisible(false)
