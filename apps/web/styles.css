@@ -94,6 +94,9 @@ progress::-moz-progress-bar { background: var(--accent) }
 .inspector { padding-left: 30px; border-left: 1px solid var(--line); min-width: 0 }
 .mobile-back { display: none }
 .word-details h1 { font-size: 44px }
+.word-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 16px }
+.word-heading h1 { min-width: 0; margin-bottom: 0 }
+.added-date { flex: none; color: var(--muted); font: 13px/1.3 sans-serif; white-space: nowrap; text-align: right }
 .word-details button { margin-top: 18px }
 .filters { display: grid; gap: 12px; margin-bottom: 12px }
 .form-page { max-width: 560px }

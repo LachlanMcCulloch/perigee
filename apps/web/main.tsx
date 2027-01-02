@@ -512,7 +512,7 @@ function App() {
                 <p><button className="secondary" onClick={()=>filteredSession(false)}>Review matching words</button>
                 <button className="link" onClick={()=>filteredSession(true)}>Free practice</button></p>
               </details>
-              {filtered.length ? <WordRows items={filtered} select={select} selected={detail?.id} /> : <p>{library.items.length ? 'No words match your search.' : 'Your library is empty.'}</p>}
+              {filtered.length ? <WordRows relativeDate items={filtered} select={select} selected={detail?.id} /> : <p>{library.items.length ? 'No words match your search.' : 'Your library is empty.'}</p>}
             </section>
             {detail && <div className="inspector"><button className="mobile-back link" onClick={() => { setMobileDetail(false); main.current?.focus() }}>‹　Library</button><WordDetails item={detail} practice={() => start(library, detail)} />
               {library.conflicts.filter(e=>e.entityId===detail.id).map(e=><section className="notice" key={e.id}>

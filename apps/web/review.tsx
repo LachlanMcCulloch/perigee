@@ -1,3 +1,4 @@
+import { addedTitle } from './dates'
 import { BookSource, CoverArt, sourceBooks, bookKey } from './sources'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
@@ -230,6 +231,7 @@ export function Review({ backLabel, entries, step, previous, leave, rate, undo, 
             <div className="reveal-content">
               {entry.partOfSpeech && <span className="eyebrow">{entry.partOfSpeech}</span>}
               <p className="definition">{entry.definition || 'No definition available.'}</p>
+              {practice && entry.addedAt && <time className="added-date" dateTime={entry.addedAt}>Added {addedTitle(entry.addedAt)}</time>}
               <Passage entry={entry} />
               <BookSource book={entry.capture.book}/>
             </div>
