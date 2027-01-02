@@ -32,10 +32,10 @@ checks before signing in through the proxy.
 
 ## KOReader
 
-- Disable Vocabulary Builder for this synthetic trial. Look up a word with multiple definitions, cancel another lookup and inspect what is captured. The automatic event precedes dictionary results. Do not infer selected sense or context.
-- Disconnect, capture two words, suspend and restart the reader. Inspect pending status. Reconnect twice, including a lost acknowledgement, and confirm each occurrence appears once. Revoke the device, retry a lookup and verify the unsent item remains recoverable.
+- Disable **Auto add new words** in Vocabulary Builder. Look up one word and dismiss the lookup. It should stay out of Perigee. Look up another word and choose **Add to vocabulary builder**. Verify one capture with the book and any available surrounding selection. Repeat with **Save to Perigee** and verify the capture-all preference separately. Dictionary sense selection is a separate check.
+- Disconnect, capture two words, suspend and restart the reader. Inspect pending status. Reconnect and let the queue sync automatically. Retry, including after a lost acknowledgement, and confirm each occurrence appears once. Revoke the device, retry a lookup and verify the unsent item remains recoverable.
 - Verify an invalid certificate and an untrusted redirect never receive credentials. Stop on an unexpected prompt to change network access.
-- Test only a consistent closed or online-backed-up synthetic SQLite snapshot. Download the original and compare bytes. Repeat the import and check counts. Never copy an active WAL main file alone.
+- Use **Import Vocabulary Builder** with a synthetic SQLite database that contains book and reading history fields. Download the original from Perigee and verify those fields, then repeat the import and check counts. Never copy an active WAL main file alone.
 
 ## Phone, tablet and desktop
 

@@ -7,9 +7,23 @@ removed only after an `accepted` or `duplicate` acknowledgement; `rejected`,
 `conflict`, missing acknowledgements, and network errors stay queued for
 recovery.
 
-The upstream lookup event arrives before dictionary results and does not expose
-a selected sense or surrounding text. Automatic captures therefore include the
-word and book title when available, without inventing a definition or context.
+By default, only **Add to vocabulary builder** and **Save to Perigee**
+capture a word. To see the Vocabulary Builder button, enable its plugin and
+turn off its own **Auto add new words** option. Perigee includes the surrounding
+selection when the document supplies it. The lookup event does not identify a
+selected dictionary sense.
+
+Under **Tools → More tools → Perigee settings**, you can turn on capture of all
+dictionary lookups, turn off reading context, or turn off automatic sync.
+Automatic sync is on by default. It queues captures offline and retries after
+reconnect, resume or a temporary failure without turning Wi-Fi on. **Perigee:
+Sync Now** remains available.
+
+Choose **Import Vocabulary Builder** and confirm to upload a consistent
+snapshot from the Kindle to the paired reader. The source database stays on
+the device and the server retains the original snapshot and historical fields.
+Perigee uses its own review schedule for imported words. Import is explicit so
+an existing vocabulary database is only transferred when requested.
 
 The transport expects the normal plugin connection settings (`server_url` and
 `device_key`) to be provided by setup before syncing. Requests are deferred out of the dictionary

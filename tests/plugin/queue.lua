@@ -2,7 +2,7 @@
 local files = {}
 os.execute = function() return 0 end
 io.open = function(path, mode)
-    if mode == "r" then
+    if mode == "r" or mode == "rb" then
         local contents = files[path]
         if not contents then return nil end
         return {read = function() return contents end, close = function() end}
@@ -129,25 +129,94 @@ assert(corrupt.load_error)
 assert(corrupt:enqueue("preserve me") == nil)
 assert(files[corrupt_path] == "not-json")
 
--- Automatic hook work is deferred and does not return a value that can claim
--- or swallow KOReader's lookup event. Explicit/manual events are ignored.
+-- Default capture follows an explicit Vocabulary Builder add and retains the
+-- selected reading context. Automatic mode queues the lookup only once.
 local scheduled
+local network_connected = false
 package.preload["ui/uimanager"] = function()
-    return {scheduleIn = function(_, delay, callback) assert(delay == 1); scheduled = callback end}
+    return {
+        scheduleIn = function(_, delay, callback) scheduled = {delay = delay, run = callback} end,
+        unschedule = function(_, callback) if scheduled and scheduled.run == callback then scheduled = nil end end,
+    }
 end
 package.preload["ui/network/manager"] = function()
-    return {runWhenOnline = function(_, callback) callback() end}
+    return {isConnected = function() return network_connected end,
+        runWhenConnected = function(_, callback) callback() end}
 end
 local hook_path = path .. ".hook"
-local hook_queue = Queue.new({path = hook_path, transport = function() return {v = 1, items = {}} end})
-local hook = setmetatable({queue = hook_queue, syncWhenOnline = function(self) self.did_sync = true end}, Plugin)
+local sends = 0
+local hook_queue = Queue.new({path = hook_path, transport = function(batch)
+    sends = sends + 1
+    if sends == 1 then error("lost response") end
+    return {v = 1, items = {{id = batch.items[1].id, status = "accepted"}}}
+end})
+local hook = setmetatable({
+    queue = hook_queue, device_key = "fixture", settings_path = path .. ".settings",
+    ui = {highlight = {getSelectedWordContext = function(_, count)
+        assert(count == 15)
+        return "Some ", " in a book."
+    end}},
+}, Plugin)
+assert(hook:onWordLookedUp("lookup", "Book", false) == nil)
+assert(#hook_queue.items == 0 and not scheduled)
+assert(hook:onWordLookedUp("explicit", "Book", true) == nil)
+assert(#hook_queue.items == 1 and scheduled.delay == 1)
+assert(hook_queue.items[1].context.before == "Some ")
+assert(hook_queue.items[1].context.after == " in a book.")
+scheduled.run()
+assert(sends == 0 and #hook_queue.items == 1)
+network_connected = true
+hook:onNetworkConnected()
+scheduled.run()
+assert(sends == 1 and #hook_queue.items == 1 and scheduled.delay == 10)
+scheduled.run()
+assert(sends == 2 and #hook_queue.items == 0)
+hook:saveSetting("auto_capture", true)
+hook:saveSetting("capture_context", false)
+hook:saveSetting("auto_sync", false)
+scheduled = nil
 assert(hook:onWordLookedUp("automatic", "Book", false) == nil)
-assert(#hook_queue.items == 1 and scheduled and not hook.did_sync)
-scheduled()
-assert(hook.did_sync)
-assert(hook:onWordLookedUp("manual", "Book", true) == nil)
-assert(#hook_queue.items == 1)
+assert(hook:onWordLookedUp("automatic", "Book", true) == nil)
+assert(#hook_queue.items == 1 and hook_queue.items[1].context == nil and not scheduled)
+local settings = saved[files[hook.settings_path]]
+assert(settings.auto_capture and not settings.capture_context and not settings.auto_sync)
 os.remove(hook_path)
+
+-- Import uses a consistent private snapshot and the scoped device credential.
+local source_db = "/settings/vocabulary_builder.sqlite3"
+local snapshot = "/private/vocabulary-import.sqlite3"
+files[source_db] = "source database"
+package.preload.datastorage = function()
+    return {getSettingsDir = function() return "/settings" end}
+end
+package.preload["lua-ljsqlite3/init"] = function()
+    return {open = function(name)
+        assert(name == source_db)
+        return {
+            exec = function(_, statement)
+                assert(statement == "VACUUM INTO '/private/vocabulary-import.sqlite3'")
+                files[snapshot] = "SQLite format 3 snapshot bytes"
+            end,
+            close = function() end,
+        }
+    end}
+end
+local imported
+local importer = setmetatable({
+    device_key = "fixture", server_url = "https://reader.example.test", data_dir = "/private",
+    showStatus = function() end,
+    requestJSON = function(_, server, endpoint, body, token, expected, content_type)
+        assert(server == "https://reader.example.test" and endpoint == "/api/v1/imports/koreader")
+        assert(token == "fixture" and expected == 202)
+        assert(content_type:match("^multipart/form%-data; boundary="))
+        assert(body:find("SQLite format 3 snapshot bytes", 1, true))
+        imported = true
+        return {jobId = "fixture-job"}
+    end,
+}, Plugin)
+importer:importVocabularyBuilder()
+assert(imported and importer.status == "Vocabulary Builder import complete")
+assert(files[snapshot] == nil and files[source_db] == "source database")
 
 -- Device credentials use the server's Bearer contract, and cleartext URLs fail
 -- before opening an HTTP request.

@@ -116,7 +116,7 @@ function Queue:persist(items)
     return true
 end
 
-function Queue:enqueue(word, book, source)
+function Queue:enqueue(word, book, source, context)
     if self.load_error then return nil, self.load_error end
     word = clean_text(word, 256)
     if not word then return nil, "empty word" end
@@ -145,6 +145,7 @@ function Queue:enqueue(word, book, source)
         end
     end
     if details and details.title then item.book = details end
+    if context then item.context = context end
     local items = copy_queue(self.items)
     items[#items + 1] = item
     local ok, err = self:persist(items)
@@ -154,13 +155,13 @@ end
 
 -- KOReader ReaderDictionary emits WordLookedUp before displaying definitions.
 -- Its event has no selected-sense or context data, so capture only the lookup.
-function Queue:onWordLookedUp(word, book)
+function Queue:onWordLookedUp(word, book, context)
     if type(word) == "table" then
         -- Some dispatchers pass an event object; accept its first two arguments.
         local event = word
         word, book = event[1] or event.word, event[2] or event.title
     end
-    return self:enqueue(word, book, "koreader")
+    return self:enqueue(word, book, "koreader", context)
 end
 
 function Queue:flush()
@@ -202,12 +203,40 @@ function Plugin:init()
     os.execute("mkdir -p " .. string.format("%q", self.data_dir))
     os.execute("chmod 700 " .. string.format("%q", self.data_dir))
     self.queue_path = self.data_dir .. "/captures.json"
+    self.settings_path = self.data_dir .. "/settings.json"
+    local file = io.open(self.settings_path, "r")
+    if file then
+        local ok, settings = pcall(decode, file:read("*a"))
+        file:close()
+        if ok and type(settings) == "table" then
+            self.auto_capture = settings.auto_capture == true
+            self.capture_context = settings.capture_context ~= false
+            self.auto_sync = settings.auto_sync ~= false
+        end
+    end
     self.credentials_path = self.data_dir .. "/devices.json"
     self.queue = Queue.new({path = self.queue_path, transport = function(batch) return self:postBatch(batch) end})
     self.credentials, self.credentials_error = read_credentials(self.credentials_path)
     self.credentials = self.credentials or {}
     self.status = self.queue.load_error or self.credentials_error or "Not paired"
     if self.ui and self.ui.menu then self.ui.menu:registerToMainMenu(self) end
+    local dictionary = self.ui and self.ui.dictionary
+    if dictionary and dictionary.addToDictButtons then
+        dictionary:addToDictButtons({
+            id = "perigee_capture",
+            text = _("Save to Perigee"),
+            show_func = function() return self.auto_capture ~= true end,
+            callback = function(popup)
+                if popup._perigee_saved then return end
+                local props = popup.ui and popup.ui.doc_props
+                popup._perigee_saved = self:onWordLookedUp(popup.lookupword, props and props.display_title, true, true)
+                if popup._perigee_saved then
+                    self.status = "Capture queued"
+                    self:showStatus()
+                end
+            end,
+        })
+    end
     local ok, enrolment = pcall(require, "enrolment")
     if ok and type(enrolment) == "table" then
         self.enrolment = enrolment
@@ -245,8 +274,8 @@ local function open_tls_socket(expected_host, expected_port)
     local connection = {}
     local timeout
     function connection:settimeout(value)
-        timeout = value
-        return stream:settimeout(value)
+        timeout = math.min(value or 10, 10)
+        return stream:settimeout(timeout)
     end
     function connection:connect(host, port)
         if host ~= expected_host or tonumber(port) ~= expected_port then
@@ -276,7 +305,7 @@ local function open_tls_socket(expected_host, expected_port)
     return connection
 end
 
-function Plugin:requestJSON(server_url, path, payload, token, expected_status)
+function Plugin:requestJSON(server_url, path, payload, token, expected_status, content_type)
     local base = origin(server_url)
     if not base then error("Perigee server must have an HTTPS origin") end
     local http = require("socket.http")
@@ -284,9 +313,9 @@ function Plugin:requestJSON(server_url, path, payload, token, expected_status)
     port = tonumber(port) or 443
     if http.PROXY then error("Perigee HTTPS proxy is unsupported") end
     local ltn12 = require("ltn12")
-    local body = encode(payload)
+    local body = content_type and payload or encode(payload)
     local chunks = {}
-    local headers = { ["Content-Type"] = "application/json", ["Content-Length"] = tostring(#body) }
+    local headers = { ["Content-Type"] = content_type or "application/json", ["Content-Length"] = tostring(#body) }
     if token then headers.Authorization = "Bearer " .. token end
     local _, code = http.request({
         url = base .. path, method = "POST", headers = headers,
@@ -357,7 +386,7 @@ function Plugin:pairFromArchive()
     if existing and config.deviceId == existing.deviceId then
         self.server_url, self.device_key, self.device_id = server, existing.token, existing.deviceId
         self.status = "Paired"
-        if self.queue and #self.queue.items > 0 then self:syncWhenOnline() end
+        self:scheduleSync(1)
         return true
     end
     if self.queue and #self.queue.items > 0 then
@@ -380,6 +409,7 @@ function Plugin:pairFromArchive()
     end
     local paired, err = self:installPairing(config, response)
     if not paired then self.status = err; return nil end
+    self:scheduleSync(1)
     return true
 end
 
@@ -388,44 +418,168 @@ function Plugin:postBatch(batch)
     return self:requestJSON(self.server_url, "/api/v1/captures", batch, self.device_key, 200)
 end
 
-function Plugin:onWordLookedUp(word, book, is_manual)
-    -- Vocabulary Builder emits this event for explicit adds too. Those actions
-    -- follow the automatic event and must not create a second capture.
-    if is_manual or not self.queue then return end
-    local id = self.queue:onWordLookedUp(word, book)
-    if id then
-        -- Keep file IO and network work out of the dictionary event dispatch.
-        require("ui/uimanager"):scheduleIn(1, function() self:syncWhenOnline() end)
+local function context_side(text)
+    if type(text) ~= "string" then return "" end
+    -- Preserve the space on either side of the looked-up word.
+    text = text:gsub("[%z\1-\31\127]", " ")
+    -- Drop a partial UTF-8 character if a document returns an overlong passage.
+    if #text > 8192 then
+        local last = 8192
+        while last > 0 and text:byte(last + 1) >= 128 and text:byte(last + 1) < 192 do
+            last = last - 1
+        end
+        text = text:sub(1, last)
     end
-    -- Event listeners must not claim the lookup or suppress other handlers.
+    return text
 end
 
-function Plugin:syncWhenOnline()
-    if not self.queue then return end
-    if not self.device_key then self.status = "Not paired"; return end
-    local NetworkMgr = require("ui/network/manager")
-    NetworkMgr:runWhenOnline(function()
-        local ok, accepted = self.queue:flush()
+function Plugin:onWordLookedUp(word, book, is_manual, direct)
+    if type(word) == "table" then
+        local event = word
+        word, book = event[1] or event.word, event[2] or event.title
+        is_manual = event[3] or event.is_manual
+    end
+    -- In automatic mode ignore the later Vocabulary Builder event for the same lookup.
+    local capture_manually = self.auto_capture ~= true
+    if not self.queue or (is_manual == true) ~= capture_manually then return end
+    local context
+    local highlight = self.ui and self.ui.highlight
+    if self.capture_context ~= false and highlight and highlight.getSelectedWordContext then
+        local ok, before, after = pcall(highlight.getSelectedWordContext, highlight, 15)
         if ok then
-            self.status = #self.queue.items == 0 and "Synced" or ("Sync pending: " .. #self.queue.items)
-        elseif self.queue.load_error then
-            self.status = "Capture queue needs recovery"
-        else
-            self.status = "Sync pending: " .. tostring(#self.queue.items)
+            before, after = context_side(before), context_side(after)
+            if before ~= "" or after ~= "" then context = {before = before, after = after} end
         end
-    end)
+    end
+    if self.queue:onWordLookedUp(word, book, context) then
+        self:scheduleSync(1)
+        if direct then return true end
+    end
+end
+
+function Plugin:cancelSync()
+    if self.sync_task then
+        require("ui/uimanager"):unschedule(self.sync_task)
+        self.sync_task = nil
+    end
+end
+
+function Plugin:scheduleSync(delay)
+    if self.auto_sync == false or not self.device_key or not self.queue or
+        self.queue.load_error or #self.queue.items == 0 or self.sync_task then return end
+    self.sync_task = function()
+        self.sync_task = nil
+        -- The Perigee server may be reachable without Internet connectivity.
+        -- Only an explicit Sync Now is allowed to bring Wi-Fi up.
+        if require("ui/network/manager"):isConnected() then self:flushCaptures() end
+    end
+    require("ui/uimanager"):scheduleIn(delay, self.sync_task)
+end
+
+function Plugin:flushCaptures()
+    if self.queue.load_error then self.status = "Capture queue needs recovery"; return end
+    local ok, accepted = self.queue:flush()
+    local pending = #self.queue.items
+    self.status = pending == 0 and "Synced" or ("Sync pending: " .. pending)
+    if ok and #accepted > 0 then
+        self.retry_delay = nil
+        if pending > 0 then self:scheduleSync(1) end
+    elseif not ok then
+        self.retry_delay = math.min(300, (self.retry_delay or 5) * 2)
+        self:scheduleSync(self.retry_delay)
+    end
+end
+
+function Plugin:onNetworkConnected()
+    self.retry_delay = nil
+    self:cancelSync()
+    self:scheduleSync(1)
+end
+
+function Plugin:onNetworkDisconnected()
+    self:cancelSync()
+end
+
+function Plugin:onResume()
+    self:scheduleSync(1)
+end
+
+function Plugin:onSuspend()
+    self:cancelSync()
+end
+
+function Plugin:onCloseWidget()
+    self:cancelSync()
 end
 
 function Plugin:syncNow()
     if self.queue and self.device_key then
+        self:cancelSync()
         self.status = "Syncing"
-        self:syncWhenOnline()
+        require("ui/network/manager"):runWhenConnected(function() self:flushCaptures() end)
     elseif self.enrolment then
         self:pairFromArchive()
     else
         self.status = "Not paired"
     end
     self:showStatus()
+end
+
+function Plugin:saveSetting(key, value)
+    local settings = {
+        auto_capture = self.auto_capture == true,
+        capture_context = self.capture_context ~= false,
+        auto_sync = self.auto_sync ~= false,
+    }
+    settings[key] = value
+    if not write_atomic(self.settings_path, encode(settings)) then
+        self.status = "Could not save settings"
+        self:showStatus()
+        return
+    end
+    self[key] = value
+    if key == "auto_sync" then
+        if value then self:scheduleSync(1) else self:cancelSync() end
+    end
+end
+
+function Plugin:importVocabularyBuilder()
+    if not self.device_key then self.status = "Pair before importing"; self:showStatus(); return end
+    require("ui/network/manager"):runWhenConnected(function()
+        local source = require("datastorage"):getSettingsDir() .. "/vocabulary_builder.sqlite3"
+        local existing = io.open(source, "rb")
+        if not existing then self.status = "Vocabulary Builder database not found"; self:showStatus(); return end
+        existing:close()
+        local path = self.data_dir .. "/vocabulary-import.sqlite3"
+        os.remove(path)
+        local ok, result = pcall(function()
+            local db = require("lua-ljsqlite3/init").open(source)
+            local copied = pcall(db.exec, db, "VACUUM INTO '" .. path:gsub("'", "''") .. "'")
+            db:close()
+            if not copied then error("Could not create a consistent Vocabulary Builder snapshot") end
+            local file = assert(io.open(path, "rb"))
+            local bytes = file:read(16 * 1024 * 1024 + 1)
+            file:close()
+            if not bytes or #bytes > 16 * 1024 * 1024 then error("Snapshot exceeds the import limit") end
+            local boundary = "Perigee-" .. event_id(os.time(), 0)
+            while bytes:find(boundary, 1, true) do boundary = boundary .. "x" end
+            local body = "--" .. boundary .. "\r\n" ..
+                'Content-Disposition: form-data; name="snapshot"; filename="vocabulary.sqlite3"\r\n' ..
+                "Content-Type: application/octet-stream\r\n\r\n" .. bytes ..
+                "\r\n--" .. boundary .. "--\r\n"
+            return self:requestJSON(self.server_url, "/api/v1/imports/koreader", body,
+                self.device_key, 202, "multipart/form-data; boundary=" .. boundary)
+        end)
+        os.remove(path)
+        self.status = "Vocabulary Builder import failed"
+        if ok and type(result) == "table" and result.jobId then
+            self.status = "Vocabulary Builder import complete"
+        elseif type(result) == "string" then
+            local detail = result:match("^HTTP %d%d%d$")
+            if detail then self.status = self.status .. ": " .. detail end
+        end
+        self:showStatus()
+    end)
 end
 
 function Plugin:showStatus()
@@ -442,6 +596,37 @@ function Plugin:addToMainMenu(menu_items)
     menu_items.perigee_status = {
         text = _("Perigee status"),
         callback = function() self:showStatus() end,
+    }
+    menu_items.perigee_settings = {
+        text = _("Perigee settings"),
+        sorting_hint = "more_tools",
+        sub_item_table = {
+            {
+                text = _("Capture all dictionary lookups"),
+                checked_func = function() return self.auto_capture == true end,
+                callback = function() self:saveSetting("auto_capture", not self.auto_capture) end,
+            },
+            {
+                text = _("Include reading context"),
+                checked_func = function() return self.capture_context ~= false end,
+                callback = function() self:saveSetting("capture_context", self.capture_context == false) end,
+            },
+            {
+                text = _("Sync automatically"),
+                checked_func = function() return self.auto_sync ~= false end,
+                callback = function() self:saveSetting("auto_sync", self.auto_sync == false) end,
+            },
+            {
+                text = _("Import Vocabulary Builder"),
+                callback = function()
+                    local ConfirmBox = require("ui/widget/confirmbox")
+                    require("ui/uimanager"):show(ConfirmBox:new{
+                        text = _("Upload the existing Vocabulary Builder database to your Perigee account?"),
+                        ok_callback = function() self:importVocabularyBuilder() end,
+                    })
+                end,
+            },
+        },
     }
 end
 
