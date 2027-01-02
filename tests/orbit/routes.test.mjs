@@ -47,12 +47,12 @@ test('BookOrbit credentials, matches and covers never cross readers',async t=>{
   assert.deepEqual((await call('books')).json().items,[])
 })
 
-test('home HTTP requires explicit opt-in and stays pinned to the configured origin',async t=>{
+test('HTTP requires explicit opt-in and stays pinned to the configured origin',async t=>{
   const app=createApp({bootstrapToken:'fixture'})
   t.after(()=>app.close())
-  const origin='http://books.home.arpa:8080'
+  const origin='http://bookorbit:3000'
   assert.throws(()=>registerBooks(app,origin),/HTTPS/)
-  for(const bad of ['http://books.home.arpa.example.com','http://external.test','http://books.home.arpa/path','http://user@books.home.arpa']) {
+  for(const bad of ['ftp://bookorbit','http://bookorbit:3000/path','http://user@bookorbit:3000','http://bookorbit:3000?query=1']) {
     assert.throws(()=>registerBooks(app,bad,fetch,true),/HTTPS/)
   }
   registerBooks(app,origin,async(url,options)=>{
@@ -151,14 +151,15 @@ test('approved servers, credentials and confirmed matches stay scoped to a reade
   assert.equal((await call(path+a,'DELETE')).statusCode,404)
 })
 
-test('an administrator can set up the first home server without environment variables',async t=>{
+test('an administrator can approve a trusted HTTP origin without environment variables',async t=>{
   const app=createApp({bootstrapToken:'fixture'})
   t.after(()=>app.close())
   registerBooks(app,undefined,async()=>Response.json([{id:1,name:'Fiction'}]))
   const setup=await app.inject({method:'POST',url:'/api/v1/setup',payload:{username:'owner',password:'synthetic-password',bootstrapToken:'fixture'}})
   const headers={cookie:setup.headers['set-cookie'].split(';')[0]}
   const post=(route,payload)=>app.inject({method:'POST',url:'/api/v1/integrations/bookorbit/'+route,headers,payload})
-  const origin='http://books.home.arpa'
+  const origin='http://bookorbit:3000'
+  assert.equal((await post('servers',{origin})).statusCode,400)
   assert.equal((await post('servers',{origin,allowHttp:true})).statusCode,204)
   assert.deepEqual((await post('libraries',{origin,apiKey:'synthetic'})).json(),[{id:1,name:'Fiction'}])
   assert.equal((await post('servers',{origin,remove:true})).statusCode,204)

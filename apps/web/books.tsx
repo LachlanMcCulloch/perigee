@@ -139,7 +139,7 @@ export function Books({ readerId }: { readerId: string }) {
       <form onSubmit={e=>{e.preventDefault(); void changeServer()}}>
         <label>Server address<input type="url" required placeholder="https://books.example.com" value={address}
           onChange={e=>{setAddress(e.target.value);setAllowHttp(false);setNotice('')}}/></label>
-        {address.startsWith('http:') && <label><span><input type="checkbox" required checked={allowHttp} onChange={e=>setAllowHttp(e.target.checked)}/> Allow unencrypted HTTP for this trusted .home.arpa server</span>
+        {address.startsWith('http:') && <label><span><input type="checkbox" required checked={allowHttp} onChange={e=>setAllowHttp(e.target.checked)}/> Allow unencrypted HTTP for this trusted server</span>
           <small>API keys and book data will travel in plain text.</small></label>}
         <button className="primary" disabled={busy}>Add server</button>
         {(library.enabled || current) && <button type="button" className="link" disabled={busy} onClick={()=>open('view')}>Done</button>}

@@ -126,8 +126,7 @@ async function readBody(response: Response) {
 export function validOrbitOrigin(origin: string, localHttp = false): boolean {
   const url = URL.parse(origin)
   if (!url || url.origin !== origin) return false
-  return url.protocol === 'https:' || (localHttp && url.protocol === 'http:' &&
-    /^([a-z0-9-]+\.)+home\.arpa$/.test(url.hostname))
+  return url.protocol === 'https:' || (localHttp && url.protocol === 'http:')
 }
 
 const libraryChoices = z.array(z.object({ id: z.int().positive(), name: z.string().trim().min(1) }))

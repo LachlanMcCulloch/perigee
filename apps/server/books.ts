@@ -14,7 +14,7 @@ function unavailable(){return new HttpError(404,'not_found','Book unavailable.')
 export function registerBooks(app:FastifyInstance,origin?:string,fetcher:typeof fetch=fetch,localHttp=false){
   const db=app.db
   const presets=[...new Set((origin??'').split(',').map(value=>value.trim()).filter(Boolean))]
-  if(presets.some(value=>!validOrbitOrigin(value,localHttp))) throw Error('Use an HTTPS BookOrbit origin or explicitly enable local HTTP for a .home.arpa host.')
+  if(presets.some(value=>!validOrbitOrigin(value,localHttp))) throw Error('Use an HTTPS BookOrbit origin or explicitly enable HTTP for a trusted server.')
   const path='/api/v1/integrations/bookorbit'
   const admin=(id:string)=>db.prepare('SELECT role FROM readers WHERE id=?').get(id)?.role==='admin'
   function servers(){
@@ -30,7 +30,7 @@ export function registerBooks(app:FastifyInstance,origin?:string,fetcher:typeof 
       if(db.prepare('SELECT 1 FROM orbit_settings WHERE origin=?').get(origin)) throw new HttpError(409,'in_use','Disconnect all libraries on this server first.')
       db.prepare('DELETE FROM orbit_servers WHERE origin=?').run(origin)
     } else {
-      if(!validOrbitOrigin(origin,allowHttp)) throw new HttpError(400,'invalid','Enter an HTTPS server address without a path. HTTP requires a .home.arpa address and explicit consent.')
+      if(!validOrbitOrigin(origin,allowHttp)) throw new HttpError(400,'invalid','Enter a BookOrbit server address without a path. Check the box to allow HTTP for this server.')
       if(!presets.includes(origin)) db.prepare('INSERT OR IGNORE INTO orbit_servers VALUES(?)').run(origin)
     }
     return reply.code(204).send()

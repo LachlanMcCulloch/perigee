@@ -48,6 +48,6 @@ Use Add another library to keep the current library and add another from the sam
 
 For optional presets, use `BOOKORBIT_ORIGINS=https://books.example.com,https://other.example.com`. The original `BOOKORBIT_ORIGIN` also works. Both are combined with in-app servers and duplicates are hidden. Environment presets are managed at startup. Removing a preset makes its connections unavailable until the address is approved again or the reader disconnects.
 
-For an HTTP-only .home.arpa server, explicitly accept unencrypted HTTP in the app, or use `BOOKORBIT_ALLOW_HOME_HTTP=1 BOOKORBIT_ORIGIN=http://books.home.arpa npm run dev`. The key and book data cross the network unencrypted. Use a trusted home network and dedicated read-only key. Redirects are rejected. This does not change KOReader pairing.
+For an HTTP-only trusted server, explicitly accept unencrypted HTTP in the app, or use `BOOKORBIT_ALLOW_HTTP=1 BOOKORBIT_ORIGIN=http://bookorbit:3000 npm run dev` with a hostname and port reachable from Perigee. The key and book data cross the network unencrypted. Use a trusted home network and dedicated read-only key. Redirects are rejected. This does not change KOReader pairing.
 
 Before upgrading, stop the writer and back up SQLite. Migration 0013 retains existing keys and confirmed matches. Older connections show a numbered label until reselected by name. To roll back, restore the matching pre-upgrade backup with the previous server version.
